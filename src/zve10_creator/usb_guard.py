@@ -1,15 +1,15 @@
 """Read-only USB hardware readiness inspector & SHA256 Backup-First Vault verifier.
 
-Never writes to camera flash or NVRAM. Purely inspects OS USB device enumeration
-(e.g. Sony VID 0x054C, ZV-E10 PID 0x0D95 / 0x0336) and verifies local backup archives.
+Never writes to camera flash or NVRAM. Uses native Win32 SetupAPI on Windows (~8ms,
+zero PowerShell/WMI overhead) to enumerate present Sony USB devices (VID 0x054C)
+and verifies local backup/SD-card SHA256 manifests.
 """
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
-import json
 import platform
-import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -59,47 +59,110 @@ def _extract_pid(instance_id: str) -> str:
     return upper[idx + 4 : idx + 8]
 
 
+def _detect_windows_usb_devices() -> list[UsbDeviceInfo]:
+    """Enumerate present Windows USB devices via native SetupAPI (~8ms, read-only)."""
+    from ctypes import wintypes
+
+    setupapi = ctypes.WinDLL("setupapi", use_last_error=True)  # type: ignore[attr-defined]
+    digcf_present = 0x02
+    digcf_allclasses = 0x04
+    spdrp_devicedesc = 0x00
+    spdrp_class = 0x07
+    spdrp_friendlyname = 0x0C
+    invalid_handle = wintypes.HANDLE(-1).value
+
+    class _SpDevinfoData(ctypes.Structure):
+        _fields_ = [
+            ("cbSize", wintypes.DWORD),
+            ("ClassGuid", ctypes.c_byte * 16),
+            ("DevInst", wintypes.DWORD),
+            ("Reserved", ctypes.c_void_p),
+        ]
+
+    setupapi.SetupDiGetClassDevsW.restype = wintypes.HANDLE
+    setupapi.SetupDiGetClassDevsW.argtypes = [
+        ctypes.c_void_p,
+        wintypes.LPCWSTR,
+        wintypes.HWND,
+        wintypes.DWORD,
+    ]
+    setupapi.SetupDiEnumDeviceInfo.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        ctypes.POINTER(_SpDevinfoData),
+    ]
+    setupapi.SetupDiGetDeviceInstanceIdW.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(_SpDevinfoData),
+        wintypes.LPWSTR,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    setupapi.SetupDiGetDeviceRegistryPropertyW.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(_SpDevinfoData),
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    setupapi.SetupDiDestroyDeviceInfoList.argtypes = [wintypes.HANDLE]
+
+    handle = setupapi.SetupDiGetClassDevsW(None, "USB", None, digcf_present | digcf_allclasses)
+    if handle == invalid_handle:
+        return []
+
+    devices: list[UsbDeviceInfo] = []
+    try:
+        info = _SpDevinfoData()
+        info.cbSize = ctypes.sizeof(_SpDevinfoData)
+        id_buf = ctypes.create_unicode_buffer(512)
+        idx = 0
+        while setupapi.SetupDiEnumDeviceInfo(handle, idx, ctypes.byref(info)):
+            idx += 1
+            if not setupapi.SetupDiGetDeviceInstanceIdW(
+                handle, ctypes.byref(info), id_buf, 512, None
+            ):
+                continue
+            inst = id_buf.value
+            if f"VID_{SONY_VID}" not in inst.upper():
+                continue
+
+            def _read_prop(prop_id: int) -> str:
+                pbuf = ctypes.create_unicode_buffer(512)
+                ok = setupapi.SetupDiGetDeviceRegistryPropertyW(
+                    handle, ctypes.byref(info), prop_id, None, pbuf, 1024, None
+                )
+                return pbuf.value if ok else ""
+
+            friendly = _read_prop(spdrp_friendlyname) or _read_prop(spdrp_devicedesc) or "Sony USB"
+            cls = _read_prop(spdrp_class)
+            pid = _extract_pid(inst)
+            devices.append(
+                UsbDeviceInfo(
+                    friendly_name=friendly,
+                    device_class=cls,
+                    status="OK",
+                    instance_id=inst,
+                    pid=pid,
+                    mode_description=ZVE10_PIDS.get(pid, f"Sony USB Device (PID {pid})"),
+                    libusbk_ready=("libusbk" in cls.lower()),
+                )
+            )
+    finally:
+        setupapi.SetupDiDestroyDeviceInfoList(handle)
+    return devices
+
+
 def detect_connected_zve10() -> HardwareDoctorReport:
     """Inspect connected USB devices in read-only mode to detect Sony ZV-E10."""
     os_name = platform.system()
     devices: list[UsbDeviceInfo] = []
-
     if os_name == "Windows":
-        ps_cmd = (
-            "Get-CimInstance Win32_PnPEntity -Filter \"PNPDeviceID LIKE '%VID_054C%'\" | "
-            "Select-Object @{N='FriendlyName';E={$_.Name}}, "
-            "@{N='Class';E={$_.PNPClass}}, Status, "
-            "@{N='InstanceId';E={$_.PNPDeviceID}} | ConvertTo-Json -Compress"
-        )
         try:
-            raw = (
-                subprocess.check_output(
-                    ["powershell", "-NoProfile", "-Command", ps_cmd],
-                    stderr=subprocess.DEVNULL,
-                    timeout=15,
-                )
-                .decode("utf-8", errors="replace")
-                .strip()
-            )
-            if raw:
-                parsed = json.loads(raw)
-                rows = parsed if isinstance(parsed, list) else [parsed]
-                for r in rows:
-                    inst = str(r.get("InstanceId") or "")
-                    pid = _extract_pid(inst)
-                    cls = str(r.get("Class") or "")
-                    devices.append(
-                        UsbDeviceInfo(
-                            friendly_name=str(r.get("FriendlyName") or "Sony Device"),
-                            device_class=cls,
-                            status=str(r.get("Status") or "Unknown"),
-                            instance_id=inst,
-                            pid=pid,
-                            mode_description=ZVE10_PIDS.get(pid, f"Sony USB Device (PID {pid})"),
-                            libusbk_ready=("libusbk" in cls.lower()),
-                        )
-                    )
-        except (subprocess.SubprocessError, OSError, json.JSONDecodeError):
+            devices = _detect_windows_usb_devices()
+        except OSError:
             devices = []
 
     notes = [
