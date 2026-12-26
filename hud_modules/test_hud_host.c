@@ -1,0 +1,75 @@
+#include "creator_hud.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static int rects_overlap(creator_rect_t a, creator_rect_t b) {
+    return !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+}
+
+int main(void) {
+    /* 1. RGBA4444 quantization check */
+    assert(creator_quantize_rgba4444(0) == 0x00);
+    assert(creator_quantize_rgba4444(255) == 0xFF);
+    assert(creator_quantize_rgba4444(136) == 0x88);
+
+    /* 2. Teleprompter script load, REC link, W/T rocker & auto-advance */
+    creator_prompter_t p;
+    creator_prompter_init(&p);
+    const char *script = "# TITLE: Demo\nLine One\n---\nLine Two\n---\nLine Three\n";
+    int n = creator_prompter_load_text(&p, script);
+    assert(n == 3);
+    assert(strcmp(p.slides[0], "Line One") == 0);
+    assert(strcmp(p.slides[1], "Line Two") == 0);
+
+    /* REC link activates prompter */
+    creator_prompter_on_rec_change(&p, true);
+    assert(p.active == true);
+    assert(creator_prompter_tick(&p, 1000) == false); /* sets baseline */
+    assert(creator_prompter_tick(&p, 2000) == true);  /* advances 28px */
+    assert(p.scroll_offset_px == 28);
+
+    /* Long-press zoom rocker increases speed; tap advances slide */
+    creator_prompter_on_zoom_rocker(&p, +1, true);
+    assert(p.speed_px_per_sec == 34);
+    creator_prompter_on_zoom_rocker(&p, +1, false);
+    assert(p.current_slide == 1);
+    assert(p.scroll_offset_px == 0);
+
+    /* rot180 flip puts prompter on bottom edge of physical panel (top when flipped) */
+    p.rot180 = true;
+    creator_rect_t pr = creator_prompter_get_hud_rect(&p);
+    assert(pr.y == CREATOR_LCD_H - 134);
+
+    /* 3. Simultaneous Dual Histogram + Electronic Level HUD never overlaps 9:16 crop */
+    creator_dual_hud_t dh;
+    creator_dual_hud_init(&dh);
+    uint8_t bins[CREATOR_HIST_BINS] = {0};
+    bins[31] = 92;
+    creator_dual_hud_update_hist(&dh, bins);
+    assert(dh.highlight_clip == true);
+    assert(dh.shadow_clip == false);
+
+    creator_dual_hud_update_level(&dh, 5, -10);
+    assert(dh.is_level == true);
+    creator_dual_hud_update_level(&dh, 25, 0);
+    assert(dh.is_level == false);
+
+    creator_rect_t hr, lr;
+    creator_dual_hud_get_rects(false, &hr, &lr);
+    creator_safezone_layout_t sz;
+    creator_safezone_compute(CREATOR_SAFEZONE_DOUYIN_9X16, false, &sz);
+    assert(!rects_overlap(hr, sz.crop_frame));
+    assert(!rects_overlap(lr, sz.crop_frame));
+    assert(!rects_overlap(hr, lr));
+    assert(sz.has_right_deadzone && sz.has_bottom_deadzone);
+
+    /* 4. Creator scene preset wiring */
+    creator_safezone_mode_t mode = CREATOR_SAFEZONE_OFF;
+    creator_apply_scene_preset(CREATOR_PRESET_VLOG, &p, &dh, &mode);
+    assert(mode == CREATOR_SAFEZONE_DOUYIN_9X16);
+    assert(p.active && p.rot180 && dh.enabled);
+
+    printf("test_hud_host: ALL C99 HUD INVARIANTS PASSED!\n");
+    return 0;
+}

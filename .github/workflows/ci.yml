@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]" ruff
+      - name: Lint and format check
+        run: |
+          ruff check src tests
+          ruff format --check src tests
+      - name: Run pytest suite
+        run: pytest -v
+      - name: Smoke test CLI demo & SD pack integrity
+        run: |
+          zve10-creator demo -o /tmp/zve10_smoke_pack
+          zve10-creator doctor --json
+
+  c99-hud-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run portable C99 HUD invariant tests
+        run: |
+          gcc -std=c99 -Wall -Wextra -Werror -O2 \
+            hud_modules/overlay_prompter.c \
+            hud_modules/overlay_level_hist.c \
+            hud_modules/overlay_safezone.c \
+            hud_modules/test_hud_host.c \
+            -I hud_modules -o /tmp/test_hud_host
+          /tmp/test_hud_host
