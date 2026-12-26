@@ -252,7 +252,7 @@ def get_signature_looks() -> list[ColorLookSpec]:
 def export_signature_zplook(path: str | Path, look_ids: Sequence[str] | None = None) -> Path:
     """Export all (or selected) Highlight-Safe signature looks into a CRC32-verified .zplook."""
     selected = (
-        [l for l in SIGNATURE_LOOKS if l.look_id in set(look_ids)]
+        [lk for lk in SIGNATURE_LOOKS if lk.look_id in set(look_ids)]
         if look_ids is not None
         else SIGNATURE_LOOKS
     )

@@ -66,8 +66,10 @@ def detect_connected_zve10() -> HardwareDoctorReport:
 
     if os_name == "Windows":
         ps_cmd = (
-            "Get-PnpDevice -PresentOnly -InstanceId '*VID_054C*' -ErrorAction SilentlyContinue | "
-            "Select-Object FriendlyName, Class, Status, InstanceId | ConvertTo-Json -Compress"
+            "Get-CimInstance Win32_PnPEntity -Filter \"PNPDeviceID LIKE '%VID_054C%'\" | "
+            "Select-Object @{N='FriendlyName';E={$_.Name}}, "
+            "@{N='Class';E={$_.PNPClass}}, Status, "
+            "@{N='InstanceId';E={$_.PNPDeviceID}} | ConvertTo-Json -Compress"
         )
         try:
             raw = (
