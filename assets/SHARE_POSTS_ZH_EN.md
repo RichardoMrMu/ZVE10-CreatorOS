@@ -1,50 +1,49 @@
-# ZVE10-CreatorOS v1.0 三端发布文案包（核心特色与实机样例展示）
+# ZVE10-CreatorOS v2.0 傻瓜一键版 · 三端发布文案包
 
 ## 1. 抖音（直接上传 `assets/zve10_showcase_vertical_9x16.mp4`）
-- **标题（19 字，≤20 字硬限）**：`给索尼ZVE10写了套开源工作台v1.0`
+- **标题（19 字，≤20 字硬限）**：`给索尼ZVE10做了个傻瓜一键创作助手`
 - **正文**：
-  给手里的索尼 ZV-E10 开源了一套全链路创作工作台 `ZVE10-CreatorOS v1.0`，视频里所有画面都是本地真实引擎跑出来的效果：
+  买了索尼 ZV-E10 不想背复杂参数、不想翻 8 层目录找素材？我给自己写了个开源「傻瓜一键助手」`ZVE10-CreatorOS v2.0`，Windows 双击打开就能用：
 
-  1. 双击 `.bat` 直接打开 6 大标签浏览器工作台（零 Node 依赖），内含 6 套常见拍摄场景机身参数向导 + 只读 USB 秒检；
-  2. 20 款高光安全胶片 & Log 配方（新增 Print 2383 / Eterna / 日落暖金 / 中画幅自然色等）+ 6 维滑块零代码自定义 Look + 电影截图以图仿色，一键导出 `.zplook` 和 `.cube`；
-  3. 翻转屏机内提词器一份口播稿多用：同时编译机内 `PROMPTER.zppose`、剪映/PR `.srt` 字幕、达芬奇 `.edl` 标记，还能直接在浏览器镜像滚词排练；
-  4. 广播级伪色 IRE + 95% 过曝斑马纹 + 52–62 IRE 肤色斑马纹 + 实时 RGB Parade 波形图 + 多图批量质检；
-  5. 构图线稿工坊：上传任意参考人像或探店图，一键提取 640×480 透明线稿叠加抖音 9:16 安全区；外加 `.zplook` 96 点曲线二进制透视与索尼 `M01.XML` 元数据解析。
+  1. **3 步一键装 SD 卡**：点一下今天拍什么（口播/扫街/探店夜景/开箱/电影 Log）→ 贴入台词 → 自动发现 SD 卡一键写入（没插卡也能直接下完整装机 ZIP，自动备份绝不删原片）；
+  2. **拍完自动体检 + 精选 3 款胶片色**：拖照片进去秒出 0–100 曝光分和大白话调参建议，自动挑出最搭的 3 款直出风格并排对比，哪张好看直接点一下保存高清图；
+  3. **中文菜单手机抄作业卡**：按索尼 ZV-E10 真实中文菜单写好每一步怎么调、哪些坑别踩，一键存进手机相册出门照着拧；
+  4. **一键安全导卡整理**：告别去 `PRIVATE/M4ROOT/CLIP` 翻半天，自动按日期把 4K 视频（连同 `M01.XML` 陀螺仪数据）、JPG、RAW 归类复制到电脑，绝不删 SD 卡原片；
+  5. **翻转屏提词 + 全屏大字排练 + 剪映字幕**：粘贴台词一份多用，右上角还能随时切进 6 大专业工坊（20 款胶片/斑马纹/伪色 IRE/构图线稿）。
 
-  全程 USB 只读、SD 卡自动备份 + SHA-256 校验，绝不碰 `DCIM` 原片。完整源码 Apache-2.0 开源，想要地址直接在评论区扣「ZVE10」。
+  完整源码和开箱即用 ZIP 包全开源（Apache-2.0），想要地址直接在评论区扣「ZVE10」。
   #索尼ZVE10 #摄影装备 #开源项目 #Vlog拍摄 #自媒体提效
 
 ---
 
-## 2. 小红书（可发视频 `assets/zve10_showcase_vertical_9x16.mp4` 或 6 张实拍样例图）
-- **标题（19 字，≤20 字硬限）**：`索尼ZVE10开源工坊：提词+调色+线稿`
+## 2. 小红书（可发视频 `assets/zve10_showcase_vertical_9x16.mp4` 或 5 张实拍/界面图）
+- **标题（19 字，≤20 字硬限）**：`索尼ZVE10傻瓜助手：抄作业+自动选色`
 - **配图/视频**：
   - 视频版：直接上传 `assets/zve10_showcase_vertical_9x16.mp4`
-  - 图文版：`assets/example_color_lab_v3.png`、`assets/example_lcd_prompter_hud.png`、`assets/example_zebra_parade.png`、`assets/example_pose_lineart.png`、`assets/example_binary_xray_v3.png`、`assets/example_web_studio_live.png`
+  - 图文版：`assets/example_easy_mode_top.png`、`assets/example_easy_mode_doctor.png`、`assets/example_phone_cheatcard.png`、`assets/example_lcd_prompter_hud.png`、`assets/example_pose_lineart.png`
 - **正文**：
-  把给索尼 ZV-E10 打造的开源全链路创作者工作台升级到了 `ZVE10-CreatorOS v1.0`，从开机配参数、现场提词构图到后期字幕全打通，Windows 双击即开：
+  把给索尼 ZV-E10 写的开源工具升级成了真正零门槛的 **v2.0 傻瓜一键版**，不想研究专业术语的话，打开默认就是 4 个大按钮：
 
-  - **6 大场景机身向导**：口播 / 黄金时刻扫街 / 夜景霓虹 / 人像 / S-Log2 / 数码开箱，一键给出快门、光圈、PP、斑马纹和 180° 快门速算。
-  - **20 款高光安全胶片 & 滑块工坊**：拖动分屏幕布实时看原图对比，内置 6 维参数滑块和「以图仿色」，零代码导出机内 `.zplook` 与达芬奇 `.cube`。
-  - **专业曝光监看**：实时切换广播级伪色 IRE、95%+ 高光斑马纹、52–62 IRE 肤色斑马纹和三通道 RGB Parade 波形图，还支持多图批量 QC 质检联系表。
-  - **提词器一份四用**：贴入中英文口播稿，自动切分生成机内 `PROMPTER.zppose`、剪映/PR `.srt` 字幕、达芬奇 `.edl` 标记，自带浏览器镜像滚词排练。
-  - **构图线稿 + 二进制透视**：任意参考图一键提取 `640×480` 线稿叠 9:16 安全区；内置 `.zplook`/`.zppose` 96 点 SVG 曲线透视和索尼 `M01.XML` 解析。
-  - **安全底线**：USB 全程只读自检，SD 卡同步前自动备份旧配置并逐文件做 SHA-256 校验，绝不碰 `DCIM/PRIVATE`。
+  - **3 步一键装机**：点选口播/扫街/夜景/开箱/电影场景，贴段词直接自动认 SD 卡一键装好（20 款高光安全胶片 + 翻转屏提词 + 9:16 抖音小红书安全区 + 剪映 `.srt` 字幕），没插卡直接下完整 ZIP 包。
+  - **拍完废片大白话体检 + TOP 3 自动荐色**：拖张实拍图进去，直接打分告诉你高光有没有爆、下次曝光补偿往哪拧，并排渲染 3 张最搭的胶片直出效果，看中哪张直接点「存高清成品图」。
+  - **中文菜单手机抄作业卡**：一键存竖版手机长图，拨盘、4K 帧率、对焦、白平衡、防踩坑提醒写得明明白白，出门拍摄掏手机照抄。
+  - **一键安全导卡整理**：自动从八层深的 `PRIVATE/M4ROOT/CLIP` 和 `DCIM` 里按拍摄日期归类复制 4K 视频、JPG 和 RAW 到电脑（自动附带 `M01.XML` 陀螺仪数据，严格只读绝不删原卡）。
+  - **进阶随时切专业工坊**：右上角点一下可切进 6 大专业工坊（6 维自定义滑块调色、电影截图以图仿色、广播伪色 IRE、斑马纹、构图线稿 `.zppose`）。
 
-  全部代码、C99 HUD 模块和可复现样片都在 GitHub 开源了，评论区留「工作台」我把一键启动方法发你。
-  #索尼ZVE10 #摄影干货 #Vlog神器 #开源工具 #调色思路
+  全部开源免费，GitHub Releases 里还直接放好了免安装的开箱 ZIP 和抄作业卡，评论区留「ZVE10」发你上手方式。
+  #索尼ZVE10 #摄影干货 #Vlog神器 #开源工具 #小白学摄影
 
 ---
 
 ## 3. X（`@Richardomuhuai`，上传 `assets/zve10_showcase_landscape_16x9.mp4`）
-- **主帖（259/280 加权字符，主帖不放链接）**：
-  Open-sourced ZVE10-CreatorOS v1.0 for Sony ZV-E10:
+- **主帖（264/280 加权字符，主帖不放链接）**：
+  Released ZVE10-CreatorOS v2.0 — a foolproof 1-click assistant for Sony ZV-E10:
 
-  - 6-tab Visual Studio v3 (1-click .bat)
-  - 20 film/Log looks + custom sliders & .zplook/.cube
-  - Teleprompter + SRT/DaVinci EDL + pose line-art
-  - False-Color IRE, Zebra 95%+, RGB Parade & X-Ray
+  - 3-step SD auto-install or 1-click ZIP pack (with auto-backup)
+  - Photo Doctor: 0-100 score + Top-3 auto film looks + save JPG
+  - Phone menu cheat cards + safe read-only SD organizer
+  - 1-click Pro Studio toggle (20 looks, IRE, Zebra, SRT/EDL)
 
-  Repo in reply.
+  Repo & prebuilt ZIP in reply.
 - **首评 `first_reply`**：
-  Apache-2.0 source, 6-tab zero-dep Visual Studio v3, C99 HUD modules, bundled sample frames, and CLI tools: https://github.com/RichardoMrMu/ZVE10-CreatorOS
+  Apache-2.0 source, 1-click Windows launcher, and prebuilt SD pack ZIP in Releases: https://github.com/RichardoMrMu/ZVE10-CreatorOS

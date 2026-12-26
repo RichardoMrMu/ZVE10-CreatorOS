@@ -1,4 +1,4 @@
-"""Unified CLI for ZVE10-CreatorOS v1.0."""
+"""Unified CLI for ZVE10-CreatorOS v2.0 (Foolproof Easy Mode + Pro Studio)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,11 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from .easy_assistant import (
+    build_sd_pack_zip_bytes,
+    organize_sony_sd_media,
+    render_camera_cheatcard_png,
+)
 from .exposure_lab import (
     CREATOR_SCENE_WIZARDS,
     SONY_ZVE10_PP_RECIPES,
@@ -83,10 +88,43 @@ def main(argv: Sequence[str] | None = None) -> int:
     sync_p.add_argument("-o", "--out", type=str, required=True)
     sync_p.add_argument("--script", type=str, default=None)
 
-    web_p = sub.add_parser("web", help="Launch local zero-dependency interactive Visual Studio v3.")
+    web_p = sub.add_parser("web", help="Launch local Foolproof Easy Mode & Visual Studio v4.")
     web_p.add_argument("--host", type=str, default="127.0.0.1")
     web_p.add_argument("--port", type=int, default=8765)
     web_p.add_argument("--open", action="store_true", help="Automatically open browser tab.")
+
+    easy_p = sub.add_parser(
+        "easy", help="One-command launch of Foolproof Easy Mode in your browser."
+    )
+    easy_p.add_argument("--host", type=str, default="127.0.0.1")
+    easy_p.add_argument("--port", type=int, default=8765)
+
+    cc_p = sub.add_parser(
+        "cheatcard", help="Render a phone-sized Sony ZV-E10 Chinese menu cheat card PNG."
+    )
+    cc_p.add_argument(
+        "--goal",
+        type=str,
+        default="talking_head",
+        choices=["talking_head", "street_film", "night_portrait", "product_unbox", "cinema_log"],
+    )
+    cc_p.add_argument("-o", "--out", type=str, default="ZVE10_cheatcard.png")
+
+    zp_p = sub.add_parser(
+        "zip-pack", help="Export a 1-click ready-to-unzip SD starter pack ZIP archive."
+    )
+    zp_p.add_argument("--goal", type=str, default="talking_head")
+    zp_p.add_argument("-o", "--out", type=str, default="ZVE10_CreatorOS_SD.zip")
+
+    org_p = sub.add_parser(
+        "organize",
+        help="Read-only Sony SD card media organizer (DCIM + PRIVATE/M4ROOT/CLIP by date).",
+    )
+    org_p.add_argument("sd_root", type=str)
+    org_p.add_argument("dest_root", type=str)
+    org_p.add_argument(
+        "--apply", action="store_true", help="Copy media to dest_root (never deletes SD originals)."
+    )
 
     grade_p = sub.add_parser(
         "grade", help="Grade a real JPG/PNG frame with a film/Log look + False-Color IRE report."
@@ -235,6 +273,38 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "web":
         serve_studio(host=args.host, port=args.port, open_browser=args.open)
+        return 0
+
+    if args.cmd == "easy":
+        serve_studio(host=args.host, port=args.port, open_browser=True)
+        return 0
+
+    if args.cmd == "cheatcard":
+        p = Path(args.out)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(render_camera_cheatcard_png(args.goal))
+        print(json.dumps({"ok": True, "goal": args.goal, "out_png": str(p.resolve())}))
+        return 0
+
+    if args.cmd == "zip-pack":
+        p = Path(args.out)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(build_sd_pack_zip_bytes(goal_id=args.goal))
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "goal": args.goal,
+                    "bytes": p.stat().st_size,
+                    "out_zip": str(p.resolve()),
+                }
+            )
+        )
+        return 0
+
+    if args.cmd == "organize":
+        res_org = organize_sony_sd_media(args.sd_root, args.dest_root, dry_run=not args.apply)
+        print(json.dumps(res_org, ensure_ascii=False, indent=2))
         return 0
 
     if args.cmd == "scenes":

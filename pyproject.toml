@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zve10-creator-os"
-version = "1.0.0"
-description = "All-in-one clean-room Creator Workbench: Visual Studio v3, 20 Highlight-Safe Film/Log Looks, Flip-Screen Teleprompter + SRT/EDL, False-Color IRE & Zebra, Pose Line-Art, Binary X-Ray & C99/LVGL HUD for Sony ZV-E10."
+version = "2.0.0"
+description = "Foolproof 1-Click Creator Assistant & Pro Studio for Sony ZV-E10: Easy Mode Auto-Install/ZIP, Photo Doctor + Top-3 Film Looks, Phone Cheat Cards, Safe SD Media Organizer, Teleprompter + SRT/EDL, False-Color IRE, Zebra & C99 HUD."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"

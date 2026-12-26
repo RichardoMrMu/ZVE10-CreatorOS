@@ -1,13 +1,13 @@
-"""Zero-dependency local interactive Visual Studio v3 for ZVE10-CreatorOS v1.0.
+"""Zero-dependency local Visual Studio v4 for ZVE10-CreatorOS v2.0.
 
-A 6-tab dark pro-cinema local web workbench (bilingual ZH/EN, zero Node/npm deps):
-  1. Scene Wizard + 8ms Read-Only USB Doctor + Safe SD Card Auto-Sync
-  2. 20-Look Real-Time Color Lab + Interactive Split-Screen Curtain + Custom Slider Designer
-     + Reference Photo Auto-Color Match + False-Color IRE / Zebra 95% / RGB Parade
-  3. Flip-Screen Teleprompter + Live Browser Rehearsal Player + SRT / DaVinci EDL Export
-  4. Pose & Composition Line-Art .zppose Studio (with 9:16 Safe Zones)
-  5. Binary X-Ray Inspector (.zplook SVG curves & .zppose previews) + Sony M01.XML Sidecar Lab
-  6. ZV-E10 PP7/PP8/PP10 Exposure Guide + 180° Shutter Rule Calculator
+Default view = Foolproof Easy Mode ("傻瓜一键模式") designed for zero-friction camera use:
+  1. 3-Step One-Click Setup (Pick Goal -> Optional Script -> Auto-Detect SD Install or ZIP)
+  2. Sony ZV-E10 Copy-Settings Cheat Card + Phone PNG Download
+  3. Auto-Pilot Photo Doctor (0-100 plain-Chinese score + Top 3 visual film look cards + JPG/LUT export)
+  4. Safe Read-Only Sony SD Media Organizer (DCIM + PRIVATE/M4ROOT/CLIP + M01.XML by date)
+  + Fullscreen Teleprompter Rehearsal Modal
+
+One-click top toggle switches into Pro Studio ("专业工坊") with all 6 power-user tabs intact.
 """
 
 from __future__ import annotations
@@ -23,8 +23,17 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
+from .easy_assistant import (
+    EASY_GOALS,
+    build_sd_pack_zip_bytes,
+    diagnose_and_recommend_photo,
+    get_easy_goal,
+    organize_sony_sd_media,
+    render_camera_cheatcard_png,
+    scan_sony_sd_media,
+)
 from .exposure_lab import (
     CREATOR_SCENE_WIZARDS,
     SONY_ZVE10_PP_RECIPES,
@@ -67,10 +76,9 @@ from .simulator import render_lcd_simulation
 from .usb_guard import detect_connected_zve10
 
 try:
-    from PIL import Image, ImageOps
+    from PIL import Image
 except ImportError:  # pragma: no cover
     Image = None  # type: ignore[assignment]
-    ImageOps = None  # type: ignore[assignment]
 
 _SAMPLE_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <NonRealTimeMeta xmlns="urn:schemas-professionalDisc:nonRealTimeMeta:ver.2.00">
@@ -110,9 +118,7 @@ def _load_sample_image(sample_key: str) -> Any:
     p = mapping.get(sample_key)
     if p and p.exists():
         return Image.open(p).convert("RGB")
-    # Fallback synthetic high-dynamic-range gradient if running outside repo checkout
-    img = Image.new("RGB", (640, 360), (96, 110, 128))
-    return img
+    return Image.new("RGB", (640, 360), (96, 110, 128))
 
 
 def _find_look(look_id: str | None) -> Any:
@@ -150,7 +156,7 @@ def _image_from_payload(payload: dict[str, Any], *, max_w: int = 960) -> Any:
         img = Image.open(BytesIO(raw_img)).convert("RGB")
     else:
         img = _load_sample_image(str(payload.get("sample", "portrait")))
-    if img.width > max_w:
+    if max_w > 0 and img.width > max_w:
         scale = max_w / img.width
         img = img.resize((max_w, max(120, int(round(img.height * scale)))))
     return img
@@ -160,6 +166,48 @@ def _png_b64(img: Any) -> str:
     buf = BytesIO()
     img.save(buf, format="PNG")
     return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _build_easy_status() -> dict[str, Any]:
+    """Friendly plain-Chinese hardware status for Easy Mode (no raw JSON dumps)."""
+    cards = detect_sony_sd_cards()
+    usb = detect_connected_zve10()
+    default_dest = str(Path.home() / "Desktop" / "ZVE10_素材整理")
+    if cards:
+        c0 = cards[0]
+        free_txt = f" · 剩余 {c0.free_gb:.1f} GB" if c0.free_gb is not None else ""
+        return {
+            "level": "ready",
+            "badge": f"已发现 SD 卡 ({c0.mount_path}{free_txt})",
+            "headline": f"已自动找到索尼 SD 卡：{c0.mount_path}，直接点下方大按钮即可一键装机或导卡！",
+            "sd_drive": c0.mount_path,
+            "sd_cards": [c.to_dict() for c in cards],
+            "usb_connected": bool(usb.detected_devices),
+            "default_dest": default_dest,
+        }
+    if usb.detected_devices:
+        dev = usb.detected_devices[0]
+        return {
+            "level": "usb_only",
+            "badge": f"已连上 {dev.friendly_name}（未挂载 SD 盘符）",
+            "headline": (
+                "已识别到你的 Sony ZV-E10 相机！想直接一键写入 SD 卡，把 SD 卡插读卡器"
+                "或在相机「菜单 → USB连接」切「大容量存储」；不想拔卡也可直接点「下载一键装机 ZIP」。"
+            ),
+            "sd_drive": "",
+            "sd_cards": [],
+            "usb_connected": True,
+            "default_dest": default_dest,
+        }
+    return {
+        "level": "offline",
+        "badge": "离线就绪 · 没插卡也能直接用",
+        "headline": "现在没插 SD 卡也没关系！选好场景点「下载一键装机 ZIP」或直接拖照片体检选色，插卡后点刷新即可自动识别。",
+        "sd_drive": "",
+        "sd_cards": [],
+        "usb_connected": False,
+        "default_dest": default_dest,
+    }
 
 
 def build_studio_html() -> str:
@@ -172,6 +220,7 @@ def build_studio_html() -> str:
         f'<option value="{html.escape(k)}"{" selected" if k == "9x16_douyin" else ""}>{html.escape(label)}</option>'
         for k, (_, label) in ASPECT_PRESETS.items()
     )
+    goals_json = json.dumps([g.to_dict() for g in EASY_GOALS], ensure_ascii=False)
     scenes_json = json.dumps([s.to_dict() for s in CREATOR_SCENE_WIZARDS], ensure_ascii=False)
     pp_cards = "\n".join(
         f"""
@@ -199,22 +248,95 @@ def build_studio_html() -> str:
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>ZVE10-CreatorOS Visual Studio v3</title>
+<title>ZVE10-CreatorOS v2.0 傻瓜一键助手 · Visual Studio v4</title>
 <style>
   :root {{
-    --bg:#090d14; --panel:#111724; --card:#0d131f; --border:#243047;
-    --accent:#ffaa00; --accent2:#38bdf8; --green:#4ade80; --text:#f1f5f9; --muted:#94a3b8;
+    --bg:#090d14; --panel:#111827; --card:#0d1320; --border:#24314a;
+    --accent:#ffaa00; --accent2:#38bdf8; --green:#4ade80; --red:#f87171;
+    --text:#f8fafc; --muted:#94a3b8;
   }}
   * {{ box-sizing:border-box; }}
   body {{ background:var(--bg); color:var(--text); font-family:"Microsoft YaHei UI",ui-sans-serif,system-ui,sans-serif; margin:0; padding:0; }}
   .topbar {{
-    position:sticky; top:0; z-index:40; background:rgba(9,13,20,.94); backdrop-filter:blur(10px);
+    position:sticky; top:0; z-index:40; background:rgba(9,13,20,.95); backdrop-filter:blur(10px);
     border-bottom:1px solid var(--border); padding:14px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
   }}
   .brand {{ display:flex; align-items:center; gap:12px; }}
-  .brand-pill {{ background:var(--accent); color:#111; font-weight:800; padding:4px 10px; border-radius:8px; font-size:12px; }}
-  .brand h1 {{ margin:0; font-size:20px; letter-spacing:.3px; }}
-  .wrap {{ max-width:1280px; margin:0 auto; padding:20px 24px 60px; }}
+  .brand-pill {{ background:var(--accent); color:#111; font-weight:800; padding:5px 11px; border-radius:9px; font-size:12px; }}
+  .brand h1 {{ margin:0; font-size:20px; letter-spacing:.2px; }}
+  .mode-switch {{ display:flex; background:#0d1320; border:1px solid var(--border); border-radius:12px; padding:4px; gap:4px; }}
+  .mode-btn {{
+    background:transparent; color:var(--muted); border:0; border-radius:9px; padding:8px 16px; font-weight:800; font-size:13.5px; cursor:pointer;
+  }}
+  .mode-btn.active {{ background:var(--accent); color:#111; }}
+  .wrap {{ max-width:1280px; margin:0 auto; padding:20px 24px 70px; }}
+  .status-banner {{
+    background:linear-gradient(135deg,#122033,#0e1726); border:1px solid #2a3d5f; border-radius:14px;
+    padding:14px 18px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+  }}
+  .status-dot {{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; background:var(--accent2); }}
+  .status-dot.ready {{ background:var(--green); box-shadow:0 0 10px var(--green); }}
+  .status-dot.usb_only {{ background:var(--accent); box-shadow:0 0 10px var(--accent); }}
+  .easy-section {{ background:var(--panel); border:1px solid var(--border); border-radius:18px; padding:22px; margin-bottom:22px; }}
+  .easy-title {{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px; }}
+  .easy-title h2 {{ margin:0; font-size:20px; display:flex; align-items:center; gap:10px; }}
+  .step-num {{
+    display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%;
+    background:var(--accent); color:#111; font-weight:900; font-size:15px;
+  }}
+  .goal-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:12px; }}
+  .goal-card {{
+    background:var(--card); border:2px solid var(--border); border-radius:14px; padding:15px; cursor:pointer; transition:.15s;
+  }}
+  .goal-card:hover {{ border-color:var(--accent2); transform:translateY(-2px); }}
+  .goal-card.selected {{ border-color:var(--accent); background:#182236; box-shadow:0 0 0 1px rgba(255,170,0,.35); }}
+  .goal-icon {{ font-size:28px; margin-bottom:6px; }}
+  .goal-name {{ font-size:16px; font-weight:800; margin-bottom:5px; }}
+  .goal-sub {{ font-size:12.5px; color:var(--muted); line-height:1.45; }}
+  .big-btn {{
+    background:linear-gradient(135deg,#ffb800,#ff8c00); color:#111; border:0; border-radius:12px;
+    padding:14px 24px; font-size:16px; font-weight:900; cursor:pointer; box-shadow:0 6px 20px rgba(255,160,0,.25);
+  }}
+  .big-btn:hover {{ filter:brightness(1.06); }}
+  .big-btn.blue {{ background:linear-gradient(135deg,#38bdf8,#0284c7); color:#fff; box-shadow:0 6px 18px rgba(56,189,248,.22); }}
+  .big-btn.green {{ background:linear-gradient(135deg,#4ade80,#16a34a); color:#052e16; box-shadow:0 6px 18px rgba(74,222,128,.22); }}
+  .cheat-grid {{ display:grid; grid-template-columns:1.1fr 1fr; gap:16px; }}
+  @media (max-width:920px) {{ .cheat-grid, .two, .two-eq {{ grid-template-columns:1fr; }} }}
+  .step-list {{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }}
+  .step-list li {{ background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 13px; font-size:14px; line-height:1.5; }}
+  .pitfall-box {{ background:#22141a; border:1px solid #7f1d1d; border-radius:12px; padding:13px 15px; margin-top:12px; }}
+  .pitfall-box li {{ color:#fecaca; font-size:13.5px; margin:6px 0; line-height:1.5; }}
+  .doc-grid {{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:14px; }}
+  @media (max-width:1040px) {{ .doc-grid {{ grid-template-columns:repeat(2,1fr); }} }}
+  .doc-card {{ background:var(--card); border:1px solid var(--border); border-radius:13px; overflow:hidden; display:flex; flex-direction:column; }}
+  .doc-card img {{ width:100%; aspect-ratio:16/10; object-fit:cover; display:block; background:#05080f; }}
+  .doc-body {{ padding:11px 12px; display:flex; flex-direction:column; gap:6px; flex:1; }}
+  .score-pill {{
+    display:inline-flex; align-items:center; gap:8px; background:#0f291e; border:1px solid #22c55e;
+    color:var(--green); border-radius:999px; padding:6px 14px; font-weight:900; font-size:16px;
+  }}
+  .score-pill.warn {{ background:#2b1f0f; border-color:var(--accent); color:var(--accent); }}
+  .tip-pill {{ background:#0d1626; border-left:3px solid var(--accent2); border-radius:8px; padding:9px 12px; font-size:13.5px; line-height:1.5; margin-top:8px; }}
+  .result-msg {{
+    margin-top:12px; padding:12px 14px; border-radius:11px; background:#0d1828; border:1px solid #284066;
+    font-size:13.5px; line-height:1.6; color:#d1fae5; display:none;
+  }}
+  .result-msg.show {{ display:block; }}
+  /* Fullscreen Teleprompter Modal */
+  .fs-modal {{
+    position:fixed; inset:0; z-index:99; background:#04060a; display:none; flex-direction:column;
+  }}
+  .fs-modal.open {{ display:flex; }}
+  .fs-bar {{
+    padding:14px 24px; background:#0f172a; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;
+  }}
+  .fs-stage {{ flex:1; position:relative; overflow:hidden; display:flex; justify-content:center; padding:40px 8%; }}
+  .fs-stage.mirrored {{ transform:scaleX(-1); }}
+  .fs-eyeline {{ position:absolute; left:0; right:0; top:32%; height:3px; background:rgba(255,170,0,.45); pointer-events:none; }}
+  .fs-text {{ max-width:900px; text-align:center; font-size:44px; font-weight:800; line-height:1.65; color:#fff; will-change:transform; }}
+
+  /* Shared & Pro Mode styles */
+  .hidden {{ display:none !important; }}
   .tabs {{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }}
   .tab {{
     background:var(--panel); color:var(--muted); border:1px solid var(--border); border-radius:10px;
@@ -227,22 +349,22 @@ def build_studio_html() -> str:
   .panel h2 {{ margin:0 0 10px; font-size:17px; display:flex; align-items:center; gap:8px; }}
   .two {{ display:grid; grid-template-columns:1.15fr 1fr; gap:18px; align-items:start; }}
   .two-eq {{ display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }}
-  @media (max-width:960px) {{ .two, .two-eq {{ grid-template-columns:1fr; }} }}
   .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; margin-top:12px; }}
   .card {{ background:var(--card); border:1px solid var(--border); border-radius:11px; padding:12px; transition:.15s; }}
   .look-card {{ cursor:pointer; }} .look-card:hover {{ border-color:var(--accent); transform:translateY(-1px); }}
   .scene-card {{ cursor:pointer; }} .scene-card:hover, .scene-card.selected {{ border-color:var(--accent); background:#172033; }}
   .row {{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }}
-  .tag {{ background:#1e293b; color:var(--accent); border:1px solid #334155; border-radius:999px; padding:2px 9px; font-size:11px; font-weight:700; }}
+  .row-left {{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }}
+  .tag {{ background:#1e293b; color:var(--accent); border:1px solid #334155; border-radius:999px; padding:3px 10px; font-size:11.5px; font-weight:700; }}
   .tag-ok {{ color:var(--green); border-color:#166534; }}
   .muted {{ color:var(--muted); font-size:13px; line-height:1.5; }}
   .meta {{ font-size:11.5px; color:var(--accent2); margin-top:6px; }}
   textarea, select, input[type=text], input[type=number] {{
-    background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:13px;
+    background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:14px;
   }}
   textarea {{ width:100%; min-height:105px; font-family:inherit; }}
   button {{
-    background:var(--accent); color:#111; border:0; border-radius:8px; padding:8px 14px; font-weight:700; font-size:13px; cursor:pointer;
+    background:var(--accent); color:#111; border:0; border-radius:9px; padding:8px 14px; font-weight:700; font-size:13px; cursor:pointer;
   }}
   button.sec {{ background:#1e293b; color:var(--text); border:1px solid var(--border); }}
   button.sec:hover {{ border-color:var(--accent2); }}
@@ -251,7 +373,6 @@ def build_studio_html() -> str:
     overflow:auto; max-height:240px; margin:10px 0 0;
   }}
   img.preview {{ width:100%; border-radius:10px; border:1px solid var(--border); background:#070a10; display:block; }}
-  /* Interactive Before/After Curtain */
   .ba-wrap {{ position:relative; width:100%; overflow:hidden; border-radius:12px; border:1px solid var(--border); background:#070a10; user-select:none; }}
   .ba-wrap img {{ width:100%; display:block; pointer-events:none; }}
   .ba-top {{ position:absolute; inset:0; overflow:hidden; clip-path:inset(0 50% 0 0); }}
@@ -262,7 +383,6 @@ def build_studio_html() -> str:
   .srow {{ background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px 10px; }}
   .srow label {{ display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-bottom:4px; }}
   .srow input[type=range] {{ width:100%; accent-color:var(--accent); }}
-  /* Browser Rehearsal Teleprompter */
   .rehearsal-box {{
     background:#05070b; border:2px solid var(--accent); border-radius:12px; height:170px; overflow:hidden; position:relative;
     display:flex; align-items:flex-start; justify-content:center; padding:18px;
@@ -276,20 +396,149 @@ def build_studio_html() -> str:
 <body>
 <div class="topbar">
   <div class="brand">
-    <span class="brand-pill">v1.0 STUDIO</span>
+    <span class="brand-pill">v2.0 傻瓜一键版</span>
     <div>
-      <h1>ZVE10-CreatorOS Visual Studio v3</h1>
-      <div class="muted" id="subTitle">零门槛索尼 ZV-E10 全链路创作工作台 · 20款胶片/Log · 伪色IRE · 提词器+SRT · 构图线稿 · 二进制透视</div>
+      <h1>索尼 ZV-E10 傻瓜创作助手 <span style="font-size:12px;color:var(--muted);font-weight:500;">(ZVE10-CreatorOS Visual Studio v4)</span></h1>
+      <div class="muted" id="subTitle">不懂参数也能直接出大片 · 3步一键装SD卡 · 拍完自动体检选色 · 中文菜单抄作业卡 · 一键安全导卡整理</div>
     </div>
   </div>
-  <div class="row">
-    <a href="/api/download/zplook"><button>⬇ CREATOR_PRO_20.zplook</button></a>
-    <a href="/api/download/safezones"><button class="sec">⬇ SAFEZONES.zppose</button></a>
-    <button class="sec" onclick="toggleLang()" id="langBtn">EN / 中文</button>
+  <div class="row-left">
+    <div class="mode-switch">
+      <button class="mode-btn active" id="btnModeEasy" onclick="switchMode('easy')">⚡ 傻瓜模式（推荐）</button>
+      <button class="mode-btn" id="btnModePro" onclick="switchMode('pro')">🔧 专业工坊（6大工具）</button>
+    </div>
+    <button class="sec" onclick="refreshEasyStatus()">🔄 刷新 SD 卡</button>
   </div>
 </div>
 
-<div class="wrap">
+<!-- ====================================================================== -->
+<!-- EASY MODE (DEFAULT FOOLPROOF LANDING SCREEN)                           -->
+<!-- ====================================================================== -->
+<div class="wrap" id="easyView">
+  <div class="status-banner" id="easyBanner">
+    <div>
+      <div style="font-weight:800; font-size:15px;"><span class="status-dot" id="easyDot"></span><span id="easyBadge">正在自动检测 SD 卡与相机...</span></div>
+      <div class="muted" id="easyHeadline" style="margin-top:4px;">全程只读检测相机、自动备份 SD 卡旧配置，绝不触碰你拍的照片与视频。</div>
+    </div>
+    <div class="row-left">
+      <button class="sec" onclick="openFsPrompter()">📺 全屏大字提词排练</button>
+      <button class="sec" onclick="downloadCheatCard()">📱 存手机抄作业卡</button>
+    </div>
+  </div>
+
+  <!-- EASY CARD 1: 3-STEP 1-CLICK CAMERA PACK INSTALLER -->
+  <div class="easy-section">
+    <div class="easy-title">
+      <h2><span class="step-num">1</span> 今天打算拍什么？点一下自动配齐全部方案</h2>
+      <span class="tag tag-ok">全自动 · 不用懂任何专业参数</span>
+    </div>
+    <div class="goal-grid" id="easyGoalGrid"></div>
+
+    <div style="margin-top:20px;">
+      <div class="easy-title" style="margin-bottom:8px;">
+        <h2><span class="step-num">2</span> 贴入你的口播词（可跳过，填了就自动上翻转屏 + 出剪映字幕）</h2>
+        <div class="row-left">
+          <span class="tag" id="easyDurTag">预计约 15 秒</span>
+          <button class="sec" onclick="fillGoalScript()">✨ 填入本场景示例台词</button>
+          <button class="sec" onclick="openFsPrompter()">📺 全屏排练一遍</button>
+        </div>
+      </div>
+      <textarea id="easyScript" oninput="updateEasyDuration()" placeholder="直接粘贴口播稿，用 --- 分段；不拍口播可以直接跳过第 2 步！"></textarea>
+    </div>
+
+    <div style="margin-top:20px;">
+      <div class="easy-title" style="margin-bottom:10px;">
+        <h2><span class="step-num">3</span> 一键装进相机 SD 卡（或直接下载 ZIP 全家桶）</h2>
+        <span class="muted">自动备份旧配置到 .zve10_creator_backup/ · 绝不删你任何照片视频</span>
+      </div>
+      <div class="row-left">
+        <input type="text" id="easySdDrive" placeholder="自动识别 SD 卡盘符（如 G:\\）" style="width:240px;" />
+        <button class="big-btn" onclick="easyQuickInstall()">🚀 一键装进 SD 卡</button>
+        <button class="big-btn blue" onclick="easyDownloadZip()">📦 没插卡？下载完整装机 ZIP</button>
+        <button class="sec" onclick="easyDownloadSrt()">⬇ 只要剪映字幕 (.srt)</button>
+        <a href="/api/download/zplook"><button class="sec">⬇ 只要 20 款直出胶片 (.zplook)</button></a>
+      </div>
+      <div class="result-msg" id="easyInstallMsg"></div>
+    </div>
+  </div>
+
+  <!-- EASY CARD 2: SONY ZV-E10 COPY-SETTINGS CHEAT SHEET -->
+  <div class="easy-section">
+    <div class="easy-title">
+      <h2>📋 相机菜单怎么设？照着这份「抄作业卡」拧就行</h2>
+      <button class="big-btn green" style="padding:10px 18px; font-size:14px;" onclick="downloadCheatCard()">📱 一键存成手机图片（出门随手看）</button>
+    </div>
+    <div id="easyCheatArea"></div>
+  </div>
+
+  <!-- EASY CARD 3: AUTO-PILOT PHOTO DOCTOR & TOP-3 VISUAL LOOK PICKER -->
+  <div class="easy-section">
+    <div class="easy-title">
+      <h2>🩺 拍完废片体检 &amp; 自动挑出最搭的 3 款胶片色（所见即所得）</h2>
+      <div class="row-left">
+        <button class="sec" onclick="runPhotoDoctor('portrait')">☕ 试试口播样片</button>
+        <button class="sec" onclick="runPhotoDoctor('street')">🌇 试试扫街样片</button>
+        <label style="background:#1e293b; border:1px solid var(--accent2); color:var(--text); padding:7px 14px; border-radius:9px; cursor:pointer; font-size:13px; font-weight:700;">
+          📷 上传我拍的照片体检
+          <input type="file" id="easyPhotoIn" accept="image/*" style="display:none;" onchange="onEasyPhotoUpload()" />
+        </label>
+      </div>
+    </div>
+    <div id="easyDoctorSummary" class="row" style="margin-bottom:8px;"></div>
+    <div id="easyDoctorTips"></div>
+    <div class="doc-grid" id="easyDoctorGrid"></div>
+  </div>
+
+  <!-- EASY CARD 4: SAFE READ-ONLY SONY SD MEDIA ORGANIZER -->
+  <div class="easy-section">
+    <div class="easy-title">
+      <h2>🗂️ 一键安全导卡整理（自动从 8 层深目录按日期归类 4K 视频 / JPG / RAW）</h2>
+      <span class="tag tag-ok">严格只读复制 · 绝不删除 SD 卡原片 · 自动保留 M01.XML 陀螺仪数据</span>
+    </div>
+    <p class="muted" style="margin-top:0;">告别每次插卡去 <code>PRIVATE/M4ROOT/CLIP</code> 和 <code>DCIM</code> 翻半天！自动按拍摄日期整理为 <code>2026-12-27/视频_MP4</code>、<code>照片_JPG</code>、<code>照片_RAW</code>。</p>
+    <div class="row-left">
+      <input type="text" id="orgSdDrive" placeholder="SD 卡盘符（如 G:\\）" style="width:200px;" />
+      <input type="text" id="orgDestDir" placeholder="整理复制到电脑哪个文件夹" style="flex:1; min-width:260px;" />
+      <button class="sec" onclick="runMediaOrganize(true)">👀 1. 先扫描卡里有什么</button>
+      <button class="big-btn green" style="padding:10px 18px; font-size:14px;" onclick="runMediaOrganize(false)">📥 2. 一键安全复制到电脑</button>
+    </div>
+    <div class="result-msg" id="orgOutMsg"></div>
+  </div>
+</div>
+
+<!-- FULLSCREEN TELEPROMPTER REHEARSAL MODAL -->
+<div class="fs-modal" id="fsModal">
+  <div class="fs-bar">
+    <div class="row-left">
+      <strong style="font-size:16px; color:var(--accent);">📺 全屏大字提词排练（按空格暂停/继续 · Esc 退出）</strong>
+      <label class="muted">滚词速度 <input type="range" id="fsSpeed" min="0.5" max="4.0" step="0.2" value="1.5" /></label>
+    </div>
+    <div class="row-left">
+      <button onclick="toggleFsPlay()" id="fsPlayBtn">▶ 开始滚词</button>
+      <button class="sec" onclick="resetFsScroll()">↺ 回到开头</button>
+      <button class="sec" onclick="document.getElementById('fsStage').classList.toggle('mirrored')">🪞 镜像翻转</button>
+      <button class="sec" onclick="closeFsPrompter()">✕ 退出全屏</button>
+    </div>
+  </div>
+  <div class="fs-stage" id="fsStage">
+    <div class="fs-eyeline"></div>
+    <div class="fs-text" id="fsText"></div>
+  </div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- PRO STUDIO MODE (ALL 6 POWER-USER TABS FROM VISUAL STUDIO v3 INTACT)   -->
+<!-- ====================================================================== -->
+<div class="wrap hidden" id="proView">
+  <div class="row" style="margin-bottom:14px;">
+    <div class="muted">ZVE10-CreatorOS Visual Studio v3 · 专业 6 大工坊（全部底层参数、波形、二进制透视均已保留）</div>
+    <div class="row-left">
+      <a href="/api/download/zplook"><button>⬇ CREATOR_PRO_20.zplook</button></a>
+      <a href="/api/download/safezones"><button class="sec">⬇ SAFEZONES.zppose</button></a>
+      <button class="sec" onclick="toggleLang()" id="langBtn">EN / 中文</button>
+    </div>
+  </div>
+
   <div class="tabs">
     <button class="tab active" onclick="openTab('tab1', this)">🎬 1. 场景向导 &amp; 硬件自检</button>
     <button class="tab" onclick="openTab('tab2', this)">🎨 2. 20款调色 &amp; 自定义Look</button>
@@ -299,7 +548,6 @@ def build_studio_html() -> str:
     <button class="tab" onclick="openTab('tab6', this)">📖 6. ZV-E10 PP &amp; 180°快门</button>
   </div>
 
-  <!-- TAB 1: SCENE WIZARD & USB/SD DOCTOR -->
   <div id="tab1" class="pane active">
     <div class="panel">
       <h2>🎬 拍摄场景一键机身配置向导（点击场景获取全套参数）</h2>
@@ -328,7 +576,6 @@ def build_studio_html() -> str:
     </div>
   </div>
 
-  <!-- TAB 2: INTERACTIVE COLOR LAB & CUSTOM LOOK DESIGNER -->
   <div id="tab2" class="pane">
     <div class="two">
       <div class="panel">
@@ -398,7 +645,6 @@ def build_studio_html() -> str:
     </div>
   </div>
 
-  <!-- TAB 3: TELEPROMPTER + SRT + LIVE REHEARSAL -->
   <div id="tab3" class="pane">
     <div class="two">
       <div class="panel">
@@ -427,7 +673,7 @@ def build_studio_html() -> str:
         <img id="lcdImg" class="preview" alt="Live 640x480 LCD" />
         <div style="margin-top:14px;">
           <div class="row" style="margin-bottom:8px;">
-            <strong>🎙️ 浏览器实时提词排练（按空格启停）</strong>
+            <strong>🎙️ 浏览器实时提词排练</strong>
             <div class="row">
               <button onclick="toggleRehearsal()" id="rehBtn">▶ 开始滚词</button>
               <button class="sec" onclick="resetRehearsal()">↺ 重置</button>
@@ -443,7 +689,6 @@ def build_studio_html() -> str:
     </div>
   </div>
 
-  <!-- TAB 4: POSE LINE-ART & SAFE-ZONE STUDIO -->
   <div id="tab4" class="pane">
     <div class="two">
       <div class="panel">
@@ -477,7 +722,6 @@ def build_studio_html() -> str:
     </div>
   </div>
 
-  <!-- TAB 5: BINARY X-RAY & SONY M01.XML SIDECAR LAB -->
   <div id="tab5" class="pane">
     <div class="two-eq">
       <div class="panel">
@@ -500,7 +744,6 @@ def build_studio_html() -> str:
     </div>
   </div>
 
-  <!-- TAB 6: ZV-E10 PP GUIDE & 180 SHUTTER CALCULATOR -->
   <div id="tab6" class="pane">
     <div class="panel">
       <h2>⏱️ 180° 快门法则 &amp; 帧率速算器</h2>
@@ -525,7 +768,14 @@ def build_studio_html() -> str:
 </div>
 
 <script>
+const GOALS = {goals_json};
 const SCENES = {scenes_json};
+let curGoalIdx = 0;
+let curEasySample = 'portrait';
+let curEasyPhotoB64 = null;
+let fsTimer = null;
+let fsY = 180;
+
 let curLang = 'zh';
 let curSample = 'portrait';
 let curPhotoB64 = null;
@@ -536,6 +786,286 @@ let curPoseB64 = null;
 let rehTimer = null;
 let rehY = 120;
 
+function switchMode(mode) {{
+  const isEasy = mode !== 'pro';
+  document.getElementById('easyView').classList.toggle('hidden', !isEasy);
+  document.getElementById('proView').classList.toggle('hidden', isEasy);
+  document.getElementById('btnModeEasy').classList.toggle('active', isEasy);
+  document.getElementById('btnModePro').classList.toggle('active', !isEasy);
+  if (!isEasy) {{
+    checkUsb();
+    renderLcd();
+  }}
+}}
+
+/* =================== EASY MODE FUNCTIONS =================== */
+function selectGoal(idx) {{
+  curGoalIdx = idx;
+  const g = GOALS[idx];
+  document.getElementById('easyGoalGrid').innerHTML = GOALS.map((item, i) => `
+    <div class="goal-card ${{i===idx?'selected':''}}" onclick="selectGoal(${{i}})">
+      <div class="goal-icon">${{item.icon}}</div>
+      <div class="goal-name">${{item.title_zh}}</div>
+      <div class="goal-sub">${{item.subtitle_zh}}</div>
+    </div>
+  `).join('');
+  if (!document.getElementById('easyScript').value.trim()) {{
+    document.getElementById('easyScript').value = g.sample_script_zh;
+    updateEasyDuration();
+  }}
+  renderEasyCheat(g);
+}}
+
+function fillGoalScript() {{
+  document.getElementById('easyScript').value = GOALS[curGoalIdx].sample_script_zh;
+  updateEasyDuration();
+}}
+
+function updateEasyDuration() {{
+  const txt = document.getElementById('easyScript').value.trim();
+  const units = txt.replace(/\\s+/g, '').length;
+  const sec = Math.max(0, Math.round(units / 3.5));
+  document.getElementById('easyDurTag').textContent = units ? `预计口播约 ${{sec}} 秒` : '已留空（跳过提词）';
+}}
+
+function renderEasyCheat(g) {{
+  document.getElementById('easyCheatArea').innerHTML = `
+    <div class="cheat-grid">
+      <div>
+        <div class="card" style="border-color:var(--accent); margin-bottom:12px;">
+          <div style="font-size:15px; font-weight:800; color:var(--accent); margin-bottom:8px;">${{g.icon}} ${{g.title_zh}} · 核心三参数</div>
+          <div style="font-size:14px; line-height:1.85;">
+            <div>🎯 <strong>拨盘模式：</strong>${{g.dial_mode_zh}}</div>
+            <div>🎬 <strong>画质规格：</strong><span style="color:var(--green);">${{g.video_format_zh}}</span></div>
+            <div>⚙️ <strong>曝光参考：</strong><span style="color:var(--accent2);">${{g.shutter_aperture_iso_zh}}</span></div>
+          </div>
+        </div>
+        <div class="pitfall-box">
+          <div style="font-weight:800; color:#fca5a5; margin-bottom:4px;">⚠️ 新手防踩坑提醒</div>
+          <ul style="margin:0; padding-left:18px;">
+            ${{g.pitfalls_zh.map(p => `<li>${{p}}</li>`).join('')}}
+          </ul>
+        </div>
+      </div>
+      <div>
+        <div style="font-weight:800; color:var(--accent2); margin-bottom:8px; font-size:15px;">📖 索尼 ZV-E10 中文菜单照抄步骤</div>
+        <ul class="step-list">
+          ${{g.menu_steps_zh.map(s => `<li>${{s}}</li>`).join('')}}
+        </ul>
+      </div>
+    </div>
+  `;
+}}
+
+async function refreshEasyStatus() {{
+  const r = await fetch('/api/easy/status');
+  const d = await r.json();
+  const dot = document.getElementById('easyDot');
+  dot.className = 'status-dot ' + (d.level || '');
+  document.getElementById('easyBadge').textContent = d.badge;
+  document.getElementById('easyHeadline').textContent = d.headline;
+  if (d.sd_drive) {{
+    document.getElementById('easySdDrive').value = d.sd_drive;
+    document.getElementById('orgSdDrive').value = d.sd_drive;
+    document.getElementById('sdDriveIn').value = d.sd_drive;
+  }}
+  if (d.default_dest && !document.getElementById('orgDestDir').value) {{
+    document.getElementById('orgDestDir').value = d.default_dest;
+  }}
+}}
+
+async function easyQuickInstall() {{
+  const sd_root = document.getElementById('easySdDrive').value.trim();
+  const box = document.getElementById('easyInstallMsg');
+  box.classList.add('show');
+  if (!sd_root) {{
+    box.innerHTML = '💡 还没检测到 SD 卡盘符哦！请先把 SD 卡插上读卡器后点右上角「刷新 SD 卡」，或者直接点旁边的 <strong>📦 下载完整装机 ZIP</strong>。';
+    return;
+  }}
+  box.textContent = '⏳ 正在自动备份旧配置并安全写入 SD 卡（绝不触碰 DCIM / PRIVATE 原片）...';
+  const r = await fetch('/api/easy/quick-install', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{
+      sd_root,
+      goal_id: GOALS[curGoalIdx].goal_id,
+      script: document.getElementById('easyScript').value,
+    }})
+  }});
+  const d = await r.json();
+  if (d.ok) {{
+    box.innerHTML = `✅ <strong>一键装机成功！</strong>已写入 <code>${{sd_root}}</code>（20款胶片配色 + 提词器 + 安全区 + 剪映字幕 + 手机抄作业卡），并通过全部 SHA-256 校验。<br/>旧配置已安全备份至：<code>${{d.backup_dir || '首次安装无需备份'}}</code>，你的照片/视频原片毫发无损！`;
+  }} else {{
+    box.innerHTML = `⚠️ 写入未完成：${{d.error || '请检查 SD 卡盘符是否正确且未开启写保护开关'}}`;
+  }}
+}}
+
+async function easyDownloadZip() {{
+  const g = GOALS[curGoalIdx];
+  const r = await fetch('/api/easy/download-zip', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{goal_id: g.goal_id, script: document.getElementById('easyScript').value}})
+  }});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = `ZVE10_一键装机包_${{g.goal_id}}.zip`;
+  a.click();
+  const box = document.getElementById('easyInstallMsg');
+  box.classList.add('show');
+  box.innerHTML = '✅ <strong>完整装机 ZIP 已开始下载！</strong>解压后把里面的文件夹直接复制到 SD 卡根目录即可（包含 20 款胶片、提词器、安全区、剪映 .srt 字幕和手机抄作业卡）。';
+}}
+
+async function easyDownloadSrt() {{
+  const text = document.getElementById('easyScript').value.trim() || GOALS[curGoalIdx].sample_script_zh;
+  const r = await fetch('/api/download/prompter-srt', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{text, wpm: 210}})
+  }});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = '剪映字幕_ZVE10.srt';
+  a.click();
+}}
+
+function downloadCheatCard() {{
+  const g = GOALS[curGoalIdx];
+  const a = document.createElement('a');
+  a.href = `/api/easy/cheatcard.png?goal=${{encodeURIComponent(g.goal_id)}}`;
+  a.download = `ZVE10_抄作业卡_${{g.goal_id}}.png`;
+  a.click();
+}}
+
+async function runPhotoDoctor(sampleKey) {{
+  if (sampleKey) {{ curEasySample = sampleKey; curEasyPhotoB64 = null; }}
+  const r = await fetch('/api/easy/photo-doctor', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{sample: curEasySample, image_b64: curEasyPhotoB64}})
+  }});
+  const d = await r.json();
+  const warnCls = d.score < 80 ? 'warn' : '';
+  document.getElementById('easyDoctorSummary').innerHTML = `
+    <div class="row-left">
+      <span class="score-pill ${{warnCls}}">曝光健康分：${{d.score}} / 100</span>
+      <strong style="font-size:15px;">${{d.headline_zh}}</strong>
+    </div>
+  `;
+  document.getElementById('easyDoctorTips').innerHTML = (d.tips_zh || []).map(t => `<div class="tip-pill">${{t}}</div>`).join('');
+  let cardsHtml = `
+    <div class="doc-card">
+      <img src="data:image/jpeg;base64,${{d.original_jpg_b64}}" alt="Original" />
+      <div class="doc-body">
+        <strong>📷 你拍的原图</strong>
+        <div class="muted">高光溢出 ${{d.metrics.clipped_highlight_pct}}% · 均值 ${{d.metrics.mean_ire}} IRE</div>
+      </div>
+    </div>
+  `;
+  for (const rec of (d.recommendations || [])) {{
+    cardsHtml += `
+      <div class="doc-card" style="border-color:#334155;">
+        <img src="data:image/jpeg;base64,${{rec.preview_jpg_b64}}" alt="${{rec.name}}" />
+        <div class="doc-body">
+          <div class="row"><strong>✨ ${{rec.name}}</strong><span class="tag">${{rec.short_name}}</span></div>
+          <div class="muted" style="flex:1;">${{rec.reason_zh}}</div>
+          <div class="row-left" style="margin-top:6px;">
+            <button style="padding:6px 10px; font-size:12px;" onclick="downloadGradedJpg('${{rec.look_id}}')">⬇ 存高清成品图</button>
+            <button class="sec" style="padding:6px 10px; font-size:12px;" onclick="downloadSingleLook('${{rec.look_id}}','cube')">⬇ .cube</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }}
+  document.getElementById('easyDoctorGrid').innerHTML = cardsHtml;
+}}
+
+async function onEasyPhotoUpload() {{
+  const f = document.getElementById('easyPhotoIn').files[0];
+  if (!f) return;
+  curEasyPhotoB64 = arrayBufToB64(await f.arrayBuffer());
+  runPhotoDoctor(null);
+}}
+
+async function downloadGradedJpg(lookId) {{
+  const r = await fetch('/api/easy/export-graded-jpg', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{sample: curEasySample, image_b64: curEasyPhotoB64, look_id: lookId}})
+  }});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = `ZVE10_直出成品_${{lookId}}.jpg`;
+  a.click();
+}}
+
+async function downloadSingleLook(lookId, fmt) {{
+  const r = await fetch('/api/easy/export-look', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{look_id: lookId, format: fmt}})
+  }});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = `${{lookId}}.${{fmt}}`;
+  a.click();
+}}
+
+async function runMediaOrganize(dryRun) {{
+  const sd_root = document.getElementById('orgSdDrive').value.trim();
+  const dest_root = document.getElementById('orgDestDir').value.trim();
+  const box = document.getElementById('orgOutMsg');
+  box.classList.add('show');
+  if (!sd_root) {{
+    box.innerHTML = '💡 请先插好 SD 卡并点击右上角「刷新 SD 卡」（或直接输入 SD 卡盘符，如 <code>G:\\</code>）。';
+    return;
+  }}
+  box.textContent = dryRun ? '⏳ 正在只读扫描 SD 卡 DCIM 与 PRIVATE/M4ROOT/CLIP...' : '⏳ 正在按日期安全复制素材到电脑（绝不删原卡）...';
+  const r = await fetch('/api/easy/media-organize', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{sd_root, dest_root: dest_root || 'ZVE10_素材整理', dry_run: dryRun}})
+  }});
+  const d = await r.json();
+  if (!d.ok) {{
+    box.innerHTML = `⚠️ 扫描/整理失败：${{d.error || '请检查盘符路径'}}`;
+    return;
+  }}
+  if (dryRun) {{
+    box.innerHTML = `✅ <strong>扫描完成！</strong>在 <code>${{d.sd_root}}</code> 找到 <strong>${{d.total_files}}</strong> 个素材（🎬 视频 ${{d.videos}} 条 · 📷 JPG ${{d.photos_jpg}} 张 · 🎞️ RAW ${{d.photos_raw}} 张，共 <strong>${{d.total_mb}} MB</strong>）。<br/>将按拍摄日期安全复制到：<code>${{d.dest_root}}</code>（点击「2. 一键安全复制到电脑」开始）。`;
+  }} else {{
+    box.innerHTML = `🎉 <strong>导卡整理完成！</strong>新复制 <strong>${{d.copied_count}}</strong> 个文件，跳过已存在 <strong>${{d.skipped_existing_count}}</strong> 个文件，目标位置：<code>${{d.dest_root}}</code>。<br/>🛡️ ${{d.safety_note}}`;
+  }}
+}}
+
+/* Fullscreen Teleprompter Modal */
+function openFsPrompter() {{
+  const txt = document.getElementById('easyScript').value.trim() || GOALS[curGoalIdx].sample_script_zh;
+  const parts = txt.split(/\\n\\s*---\\s*\\n/).map(p => `<div style="margin-bottom:44px;">${{p.replace(/\\n/g,'<br/>')}}</div>`).join('');
+  document.getElementById('fsText').innerHTML = parts;
+  document.getElementById('fsModal').classList.add('open');
+  resetFsScroll();
+}}
+function closeFsPrompter() {{
+  if (fsTimer) {{ clearInterval(fsTimer); fsTimer = null; }}
+  document.getElementById('fsModal').classList.remove('open');
+}}
+function resetFsScroll() {{
+  if (fsTimer) {{ clearInterval(fsTimer); fsTimer = null; document.getElementById('fsPlayBtn').textContent = '▶ 开始滚词'; }}
+  fsY = 160;
+  document.getElementById('fsText').style.transform = `translateY(${{fsY}}px)`;
+}}
+function toggleFsPlay() {{
+  const btn = document.getElementById('fsPlayBtn');
+  if (fsTimer) {{ clearInterval(fsTimer); fsTimer = null; btn.textContent = '▶ 继续滚词'; return; }}
+  btn.textContent = '⏸ 暂停滚词';
+  fsTimer = setInterval(() => {{
+    const spd = parseFloat(document.getElementById('fsSpeed').value || '1.5');
+    fsY -= spd;
+    document.getElementById('fsText').style.transform = `translateY(${{fsY}}px)`;
+  }}, 33);
+}}
+window.addEventListener('keydown', (e) => {{
+  const modal = document.getElementById('fsModal');
+  if (!modal.classList.contains('open')) return;
+  if (e.code === 'Space') {{ e.preventDefault(); toggleFsPlay(); }}
+  if (e.code === 'Escape') closeFsPrompter();
+}});
+
+/* =================== PRO STUDIO FUNCTIONS =================== */
 function openTab(id, btn) {{
   document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -551,9 +1081,6 @@ function openTab(id, btn) {{
 
 function toggleLang() {{
   curLang = curLang === 'zh' ? 'en' : 'zh';
-  document.getElementById('subTitle').textContent = curLang === 'zh'
-    ? '零门槛索尼 ZV-E10 全链路创作工作台 · 20款胶片/Log · 伪色IRE · 提词器+SRT · 构图线稿 · 二进制透视'
-    : 'All-in-One Sony ZV-E10 Creator Workbench · 20 Film/Log Looks · False-Color IRE · Teleprompter+SRT · Pose Line-Art · Binary X-Ray';
   renderScenes(0);
 }}
 
@@ -624,8 +1151,7 @@ function useSample(k) {{ curSample = k; curPhotoB64 = null; renderColorLab(curCu
 async function onUploadPhoto() {{
   const f = document.getElementById('photoFile').files[0];
   if (!f) return;
-  const buf = await f.arrayBuffer();
-  curPhotoB64 = arrayBufToB64(buf);
+  curPhotoB64 = arrayBufToB64(await f.arrayBuffer());
   renderColorLab(curCustomMode);
 }}
 function setViewMode(m) {{ curViewMode = m; renderColorLab(curCustomMode); }}
@@ -680,9 +1206,8 @@ async function downloadCustom(fmt) {{
     method:'POST', headers:{{'Content-Type':'application/json'}},
     body:JSON.stringify({{format: fmt, custom: readCustomSpec()}})
   }});
-  const blob = await r.blob();
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = URL.createObjectURL(await r.blob());
   a.download = fmt === 'cube' ? 'MY_CUSTOM_LOOK.cube' : 'MY_CUSTOM_LOOK.zplook';
   a.click();
 }}
@@ -841,20 +1366,27 @@ function arrayBufToB64(buf) {{
 }}
 
 window.addEventListener('DOMContentLoaded', () => {{
+  selectGoal(0);
+  refreshEasyStatus();
+  runPhotoDoctor('portrait');
   renderScenes(0);
-  checkUsb();
-  renderLcd();
   setSplit(55);
   const qp = new URLSearchParams(window.location.search);
+  const reqUi = qp.get('ui');
   const reqTab = qp.get('tab');
   const reqLook = qp.get('look');
   const reqMode = qp.get('mode');
+  const reqSample = qp.get('sample');
+  if (reqSample) runPhotoDoctor(reqSample);
   if (reqLook) document.getElementById('gradeLook').value = reqLook;
   if (reqMode) curViewMode = reqMode;
-  if (reqTab && document.getElementById(reqTab)) {{
-    const idx = parseInt(reqTab.replace('tab', ''), 10) - 1;
-    const btns = document.querySelectorAll('.tab');
-    openTab(reqTab, btns[idx] || btns[0]);
+  if (reqUi === 'pro' || reqTab) {{
+    switchMode('pro');
+    if (reqTab && document.getElementById(reqTab)) {{
+      const idx = parseInt(reqTab.replace('tab', ''), 10) - 1;
+      const btns = document.querySelectorAll('.tab');
+      openTab(reqTab, btns[idx] || btns[0]);
+    }}
   }}
 }});
 </script>
@@ -886,9 +1418,27 @@ class StudioHandler(BaseHTTPRequestHandler):
         return json.loads(raw.decode("utf-8"))
 
     def do_GET(self) -> None:
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
+        qs = parse_qs(parsed.query)
         if path == "/":
             self._send(200, build_studio_html().encode("utf-8"), "text/html; charset=utf-8")
+            return
+        if path == "/api/easy/goals":
+            self._send_json(200, [g.to_dict() for g in EASY_GOALS])
+            return
+        if path == "/api/easy/status":
+            self._send_json(200, _build_easy_status())
+            return
+        if path == "/api/easy/cheatcard.png":
+            goal_id = (qs.get("goal") or ["talking_head"])[0]
+            png = render_camera_cheatcard_png(goal_id)
+            self._send(
+                200,
+                png,
+                "image/png",
+                {"Content-Disposition": f'attachment; filename="ZVE10_cheatcard_{goal_id}.png"'},
+            )
             return
         if path == "/api/doctor":
             self._send_json(200, detect_connected_zve10().to_dict())
@@ -949,6 +1499,101 @@ class StudioHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         payload = self._read_json()
 
+        # ---------------- EASY MODE ENDPOINTS ----------------
+        if path == "/api/easy/photo-doctor":
+            if Image is None:
+                self._send_json(500, {"error": "pillow_not_installed"})
+                return
+            img = _image_from_payload(payload, max_w=640)
+            self._send_json(200, diagnose_and_recommend_photo(img))
+            return
+
+        if path == "/api/easy/export-graded-jpg":
+            if Image is None:
+                self._send_json(500, {"error": "pillow_not_installed"})
+                return
+            img = _image_from_payload(payload, max_w=0)
+            spec = _find_look(payload.get("look_id"))
+            graded = apply_look_to_image(img, spec)
+            buf = BytesIO()
+            graded.save(buf, format="JPEG", quality=95)
+            self._send(
+                200,
+                buf.getvalue(),
+                "image/jpeg",
+                {"Content-Disposition": f'attachment; filename="ZVE10_{spec.look_id}.jpg"'},
+            )
+            return
+
+        if path == "/api/easy/export-look":
+            spec = _find_look(payload.get("look_id"))
+            fmt = str(payload.get("format", "cube"))
+            if fmt == "zplook":
+                raw = build_zplook_bundle([spec])
+                self._send(
+                    200,
+                    raw,
+                    "application/octet-stream",
+                    {"Content-Disposition": f'attachment; filename="{spec.look_id}.zplook"'},
+                )
+            else:
+                with tempfile.TemporaryDirectory() as td:
+                    out_p = export_look_to_cube(spec, Path(td) / f"{spec.look_id}.cube", size=17)
+                    self._send(
+                        200,
+                        out_p.read_bytes(),
+                        "text/plain; charset=utf-8",
+                        {"Content-Disposition": f'attachment; filename="{spec.look_id}.cube"'},
+                    )
+            return
+
+        if path == "/api/easy/download-zip":
+            goal_id = str(payload.get("goal_id", "talking_head"))
+            script = str(payload.get("script", ""))
+            zbytes = build_sd_pack_zip_bytes(goal_id=goal_id, script_text=script)
+            self._send(
+                200,
+                zbytes,
+                "application/zip",
+                {"Content-Disposition": f'attachment; filename="ZVE10_pack_{goal_id}.zip"'},
+            )
+            return
+
+        if path == "/api/easy/quick-install":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            goal = get_easy_goal(str(payload.get("goal_id", "talking_head")))
+            script = str(payload.get("script", "")).strip() or goal.sample_script_zh
+            try:
+                with tempfile.TemporaryDirectory() as td:
+                    build_sd_pack(td, script_text=script)
+                    res = sync_pack_to_sd(td, sd_root, dry_run=False)
+                self._send_json(200, res)
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/easy/media-scan":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            try:
+                self._send_json(200, {"ok": True, **scan_sony_sd_media(sd_root)})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/easy/media-organize":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            dest_root = str(payload.get("dest_root", "")).strip() or str(
+                Path.home() / "Desktop" / "ZVE10_素材整理"
+            )
+            dry_run = bool(payload.get("dry_run", True))
+            try:
+                res = organize_sony_sd_media(sd_root, dest_root, dry_run=dry_run)
+                self._send_json(200, res)
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        # ---------------- PRO STUDIO ENDPOINTS ----------------
         if path == "/api/prompter":
             plan = slice_script(
                 str(payload.get("text", "")),
@@ -1215,7 +1860,7 @@ class StudioHandler(BaseHTTPRequestHandler):
 def serve_studio(host: str = "127.0.0.1", port: int = 8765, *, open_browser: bool = False) -> None:
     srv = HTTPServer((host, port), StudioHandler)
     url = f"http://{host}:{port}"
-    print(f"ZVE10-CreatorOS Visual Studio v3 running at {url} (Ctrl+C to stop)")
+    print(f"ZVE10-CreatorOS v2.0 傻瓜一键助手运行中: {url} (按 Ctrl+C 停止)")
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:

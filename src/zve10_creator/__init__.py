@@ -1,5 +1,16 @@
-"""ZVE10-CreatorOS v1.0: All-in-one clean-room Creator Workbench & HUD modules for Sony ZV-E10."""
+"""ZVE10-CreatorOS v2.0: Foolproof 1-Click Assistant & Pro Studio for Sony ZV-E10."""
 
+from .easy_assistant import (
+    EASY_GOALS,
+    EasyGoalPreset,
+    build_sd_pack_zip_bytes,
+    diagnose_and_recommend_photo,
+    get_easy_goal,
+    get_easy_goals,
+    organize_sony_sd_media,
+    render_camera_cheatcard_png,
+    scan_sony_sd_media,
+)
 from .exposure_lab import (
     CREATOR_SCENE_WIZARDS,
     SONY_ZVE10_PP_RECIPES,
@@ -73,6 +84,8 @@ __all__ = [
     "ColorLookSpec",
     "CreatorScenePreset",
     "DetectedSdCard",
+    "EASY_GOALS",
+    "EasyGoalPreset",
     "ExposureReport",
     "HardwareDoctorReport",
     "OverlayFrame",
@@ -88,11 +101,13 @@ __all__ = [
     "build_custom_look",
     "build_safezone_pixels",
     "build_sd_pack",
+    "build_sd_pack_zip_bytes",
     "build_zplook_bundle",
     "build_zppose_bundle",
     "compile_prompter_zppose",
     "detect_connected_zve10",
     "detect_sony_sd_cards",
+    "diagnose_and_recommend_photo",
     "export_davinci_csv_markers",
     "export_edl_markers",
     "export_look_to_cube",
@@ -100,12 +115,16 @@ __all__ = [
     "export_prompter_txt",
     "export_signature_zplook",
     "extract_photo_lineart_pixels",
+    "get_easy_goal",
+    "get_easy_goals",
     "get_signature_looks",
     "inspect_zplook_binary",
     "inspect_zppose_binary",
     "match_reference_photo_to_look",
+    "organize_sony_sd_media",
     "parse_cube_to_look",
     "parse_sony_sidecar_xml",
+    "render_camera_cheatcard_png",
     "render_false_color_ire",
     "render_grade_comparison_png",
     "render_lineart_preview_png",
@@ -113,10 +132,11 @@ __all__ = [
     "render_zebra_overlay",
     "rle_decode_2bit",
     "rle_encode_2bit",
+    "scan_sony_sd_media",
     "slice_script",
     "sync_pack_to_sd",
     "verify_directory_manifest",
     "verify_zplook_bundle",
     "verify_zppose_bundle",
 ]
-__version__ = "1.0.0"
+__version__ = "2.0.0"

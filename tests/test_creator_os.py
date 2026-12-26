@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import threading
 import urllib.request
+import zipfile
 from http.server import HTTPServer
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -14,6 +16,7 @@ from PIL import Image
 from zve10_creator import (
     ASPECT_PRESETS,
     CREATOR_SCENE_WIZARDS,
+    EASY_GOALS,
     SONY_ZVE10_PP_RECIPES,
     OverlayFrame,
     analyze_exposure,
@@ -22,10 +25,12 @@ from zve10_creator import (
     build_creator_safezone_zppose,
     build_custom_look,
     build_sd_pack,
+    build_sd_pack_zip_bytes,
     build_zplook_bundle,
     build_zppose_bundle,
     compile_prompter_zppose,
     detect_sony_sd_cards,
+    diagnose_and_recommend_photo,
     export_davinci_csv_markers,
     export_edl_markers,
     export_look_to_cube,
@@ -35,8 +40,10 @@ from zve10_creator import (
     inspect_zplook_binary,
     inspect_zppose_binary,
     match_reference_photo_to_look,
+    organize_sony_sd_media,
     parse_cube_to_look,
     parse_sony_sidecar_xml,
+    render_camera_cheatcard_png,
     render_false_color_ire,
     render_grade_comparison_png,
     render_lineart_preview_png,
@@ -44,6 +51,7 @@ from zve10_creator import (
     render_zebra_overlay,
     rle_decode_2bit,
     rle_encode_2bit,
+    scan_sony_sd_media,
     slice_script,
     sync_pack_to_sd,
     verify_directory_manifest,
@@ -472,3 +480,125 @@ def test_safe_sd_detect_and_backup_sync(tmp_path: Path) -> None:
     assert (Path(applied["backup_dir"]) / "ZPLOOK" / "OLD.zplook").read_bytes() == b"old-look-data"
     assert (fake_sd / "ZPPOSE" / "PROMPTER.zppose").exists()
     assert media_file.read_bytes() == b"precious-user-photo"
+
+
+def test_easy_mode_assistant_doctor_cheatcard_zip_and_media_organizer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert len(EASY_GOALS) == 5
+
+    # Photo Doctor: bright overexposed frame triggers highlight-safe top 3 looks
+    bright = Image.new("RGB", (180, 120), (252, 252, 252))
+    diag = diagnose_and_recommend_photo(bright)
+    assert 45 <= diag["score"] <= 99
+    assert len(diag["recommendations"]) == 3
+    assert diag["recommendations"][0]["look_id"] == "gr_pos_rolloff"
+    assert diag["original_jpg_b64"]
+
+    # Phone cheat card PNG
+    card_png = render_camera_cheatcard_png("talking_head")
+    assert card_png[:8] == b"\x89PNG\r\n\x1a\n"
+
+    # 1-click complete SD ZIP archive
+    zbytes = build_sd_pack_zip_bytes(goal_id="street_film")
+    with zipfile.ZipFile(BytesIO(zbytes)) as zf:
+        names = set(zf.namelist())
+        assert "ZPLOOK/CREATOR_PRO_20.zplook" in names
+        assert "ZPPOSE/PROMPTER.zppose" in names
+        assert "PROMPTER/vlog_01.srt" in names
+        assert "00_使用说明与机身抄作业卡.txt" in names
+        assert "00_手机抄作业卡_street_film.png" in names
+
+    # Read-only Sony SD Media Organizer (DCIM + PRIVATE/M4ROOT/CLIP + paired M01.XML)
+    fake_sd = tmp_path / "SONY_SD"
+    (fake_sd / "DCIM" / "100MSDCF").mkdir(parents=True)
+    (fake_sd / "PRIVATE" / "M4ROOT" / "CLIP").mkdir(parents=True)
+    jpg_src = fake_sd / "DCIM" / "100MSDCF" / "DSC00001.JPG"
+    arw_src = fake_sd / "DCIM" / "100MSDCF" / "DSC00001.ARW"
+    mp4_src = fake_sd / "PRIVATE" / "M4ROOT" / "CLIP" / "C0001.MP4"
+    xml_src = fake_sd / "PRIVATE" / "M4ROOT" / "CLIP" / "C0001M01.XML"
+    jpg_src.write_bytes(b"fake-jpg-bytes")
+    arw_src.write_bytes(b"fake-arw-bytes")
+    mp4_src.write_bytes(b"fake-mp4-bytes")
+    xml_src.write_text(
+        '<?xml version="1.0"?><NonRealTimeMeta><CreationDate value="2026-12-26T15:00:00+08:00"/>'
+        '<Duration value="600"/><VideoFormat><VideoFrame videoCodec="AVC_4K" captureFps="29.97p"/>'
+        "</VideoFormat></NonRealTimeMeta>",
+        encoding="utf-8",
+    )
+
+    scanned = scan_sony_sd_media(fake_sd)
+    assert scanned["total_files"] == 3
+    assert scanned["videos"] == 1 and scanned["photos_jpg"] == 1 and scanned["photos_raw"] == 1
+    assert "2026-12-26" in scanned["dates"]
+
+    dest_dir = tmp_path / "organized"
+    dry = organize_sony_sd_media(fake_sd, dest_dir, dry_run=True)
+    assert dry["dry_run"] is True and dry["planned_count"] == 3 and not dest_dir.exists()
+
+    applied = organize_sony_sd_media(fake_sd, dest_dir, dry_run=False)
+    assert applied["copied_count"] == 3 and applied["skipped_existing_count"] == 0
+    assert (dest_dir / "2026-12-26" / "视频_MP4" / "C0001.MP4").read_bytes() == b"fake-mp4-bytes"
+    assert (dest_dir / "2026-12-26" / "视频_MP4" / "C0001M01.XML").exists()
+    # Originals on SD card MUST remain untouched!
+    assert jpg_src.exists() and arw_src.exists() and mp4_src.exists() and xml_src.exists()
+
+    # Re-running skips already-copied identical files cleanly
+    rerun = organize_sony_sd_media(fake_sd, dest_dir, dry_run=False)
+    assert rerun["copied_count"] == 0 and rerun["skipped_existing_count"] == 3
+
+    # CLI cheatcard + zip-pack + organize
+    cc_out = tmp_path / "cc.png"
+    assert main(["cheatcard", "--goal", "night_portrait", "-o", str(cc_out)]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True and cc_out.exists()
+
+    zp_out = tmp_path / "pack.zip"
+    assert main(["zip-pack", "--goal", "talking_head", "-o", str(zp_out)]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True and zp_out.exists()
+
+    assert main(["organize", str(fake_sd), str(tmp_path / "org2")]) == 0
+    assert json.loads(capsys.readouterr().out)["dry_run"] is True
+
+
+def test_easy_mode_http_api_endpoints() -> None:
+    srv = HTTPServer(("127.0.0.1", 0), StudioHandler)
+    port = srv.server_address[1]
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        with urllib.request.urlopen(f"{base}/api/easy/goals") as r:
+            assert len(json.loads(r.read())) == 5
+        with urllib.request.urlopen(f"{base}/api/easy/status") as r:
+            st = json.loads(r.read())
+            assert st["level"] in {"ready", "usb_only", "offline"}
+        with urllib.request.urlopen(f"{base}/api/easy/cheatcard.png?goal=talking_head") as r:
+            assert r.read()[:8] == b"\x89PNG\r\n\x1a\n"
+
+        req_doc = urllib.request.Request(
+            f"{base}/api/easy/photo-doctor",
+            data=json.dumps({"sample": "portrait"}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_doc) as r:
+            doc = json.loads(r.read())
+            assert len(doc["recommendations"]) == 3 and doc["score"] >= 45
+
+        req_jpg = urllib.request.Request(
+            f"{base}/api/easy/export-graded-jpg",
+            data=json.dumps({"sample": "portrait", "look_id": "portra_400_skin"}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_jpg) as r:
+            assert r.read()[:2] == b"\xff\xd8"  # Valid JPEG header
+
+        req_zip = urllib.request.Request(
+            f"{base}/api/easy/download-zip",
+            data=json.dumps({"goal_id": "talking_head", "script": "Hello ZV-E10"}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_zip) as r:
+            assert r.read()[:2] == b"PK"  # Valid ZIP archive
+    finally:
+        srv.shutdown()
+        srv.server_close()
