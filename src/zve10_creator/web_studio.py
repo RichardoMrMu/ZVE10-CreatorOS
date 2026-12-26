@@ -97,11 +97,11 @@ def build_studio_html() -> str:
     <h2>2. Live 640×480 Flip-Screen Teleprompter &amp; Dual-HUD Simulator</h2>
     <div class="two">
       <div>
-        <textarea id="scriptIn">吃灰的一代索尼 ZV-E10 别卖！今天教你把翻转屏直接变成免费提词器。
+        <textarea id="scriptIn">欢迎来到 ZVE10-CreatorOS：翻转屏自带提词器，口播眼神紧贴镜头轴线！
 ---
-9:16 抖音安全区直接叠在屏幕上，点赞栏和字幕区一目了然，再也不怕挡脸！
+9:16 抖音与小红书安全区直接叠在屏幕上，点赞栏和底部字幕区一目了然。
 ---
-左下实时直方图、右下电子水平仪同屏显示，录影键一按自动滚词。</textarea>
+左下实时直方图、右下电子水平仪同屏显示，14 款高光安全胶片与 Log 配方一键直出。</textarea>
         <div class="row" style="margin-top:8px;">
           <select id="hudLook">{look_options}</select>
           <label class="muted">Roll° <input id="hudRoll" type="number" step="0.5" value="0.4" style="width:72px;" /></label>
@@ -187,6 +187,10 @@ async function gradePhoto() {{
   delete data.comparison_png_b64;
   document.getElementById('gradeOut').textContent = JSON.stringify(data, null, 2);
 }}
+window.addEventListener('DOMContentLoaded', () => {{
+  checkUsb();
+  renderLcd();
+}});
 </script>
 </body>
 </html>

@@ -166,6 +166,18 @@ def test_sd_pack_sync_manifest_simulator_and_cli(
     )
     assert sim_png.exists() and Image.open(sim_png).size == (640, 480)
 
+    # LCD simulator with real photo backdrop + live look grading
+    bg_img = Image.new("RGB", (320, 180), (160, 130, 110))
+    looks_map = {lk.look_id: lk for lk in get_signature_looks()}
+    sim_photo_png = render_lcd_simulation(
+        tmp_path / "lcd_photo.png",
+        prompter_lines=["Live backdrop slide"],
+        roll_deg=0.0,
+        background_image=bg_img,
+        look_spec=looks_map["portra_400_skin"],
+    )
+    assert sim_photo_png.exists() and Image.open(sim_photo_png).size == (640, 480)
+
     # Web Studio v2 HTML sanity
     page = build_studio_html()
     assert "ZVE10-CreatorOS Visual Studio v2" in page

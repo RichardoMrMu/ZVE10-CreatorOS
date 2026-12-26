@@ -1,9 +1,9 @@
-"""Highlight-Safe Film LUT Lab & .zplook / .cube generator for Sony ZV-E10.
+"""Highlight-Safe Film & Log LUT Lab and .zplook / .cube generator for Sony ZV-E10.
 
-Directly addresses top community color issues:
-  - Highlight roll-off compression (prevents Ricoh GR / high-contrast highlight clipping);
-  - Skin-tone anti-red-cast guard (limits excessive R-channel matrix gain on warm looks);
-  - True luminance B&W matrices (avoids false color casts on monochrome looks).
+Key color pipeline capabilities:
+  - Soft-shoulder highlight roll-off compression to preserve bright sky and specular details;
+  - Skin-tone anti-red-cast matrix guard to keep warm portraits natural;
+  - True Rec.709 luminance B&W matrix for clean monochrome rendering.
 """
 
 from __future__ import annotations

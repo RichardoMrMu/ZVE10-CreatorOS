@@ -12,15 +12,18 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
-from .formats import ZPPOS_H, ZPPOS_W
+from .exposure_lab import analyze_exposure, apply_look_to_image
+from .formats import ZPPOS_H, ZPPOS_W, ColorLookSpec
 
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
 except ImportError:  # pragma: no cover
     Image = None  # type: ignore[assignment]
     ImageDraw = None  # type: ignore[assignment]
     ImageFont = None  # type: ignore[assignment]
+    ImageOps = None  # type: ignore[assignment]
 
 
 def quantize_rgba4444_channel(v: int) -> int:
@@ -41,24 +44,42 @@ def render_lcd_simulation(
     rec_time: str = "00:18",
     flip_180: bool = False,
     histogram_bins: Sequence[int] | None = None,
+    background_image: Any | None = None,
+    look_spec: ColorLookSpec | None = None,
 ) -> Path:
     """Render a 640x480 Sony ZV-E10 Creator HUD simulation PNG."""
     if Image is None or ImageDraw is None or ImageFont is None:
         raise RuntimeError("Pillow is required for LCD simulation rendering.")
 
-    img = Image.new("RGB", (ZPPOS_W, ZPPOS_H), (18, 22, 30))
-    d = ImageDraw.Draw(img)
+    if background_image is not None:
+        base = (
+            Image.open(background_image).convert("RGB")
+            if isinstance(background_image, (str, Path))
+            else background_image.convert("RGB")
+        )
+        img = (
+            ImageOps.fit(base, (ZPPOS_W, ZPPOS_H), method=Image.Resampling.LANCZOS)
+            if ImageOps is not None
+            else base.resize((ZPPOS_W, ZPPOS_H))
+        )
+        if look_spec is not None:
+            img = apply_look_to_image(img, look_spec)
+        if histogram_bins is None:
+            histogram_bins = analyze_exposure(img).histogram_32
+    else:
+        img = Image.new("RGB", (ZPPOS_W, ZPPOS_H), (18, 22, 30))
+        d = ImageDraw.Draw(img)
 
-    # Stylized studio scene backdrop (subtle depth gradient + warm rim light)
-    for y in range(ZPPOS_H):
-        t = y / ZPPOS_H
-        r = int(26 + 22 * (1 - t))
-        g = int(32 + 28 * (1 - t))
-        b = int(46 + 34 * (1 - t))
-        d.line([(0, y), (ZPPOS_W, y)], fill=(r, g, b))
-    # Soft subject silhouette in center 9:16 frame
-    d.ellipse([(272, 168), (368, 268)], fill=(58, 66, 82))
-    d.rounded_rectangle([(232, 272), (408, 468)], radius=48, fill=(48, 56, 72))
+        # Stylized studio scene backdrop (subtle depth gradient + warm rim light)
+        for y in range(ZPPOS_H):
+            t = y / ZPPOS_H
+            r = int(26 + 22 * (1 - t))
+            g = int(32 + 28 * (1 - t))
+            b = int(46 + 34 * (1 - t))
+            d.line([(0, y), (ZPPOS_W, y)], fill=(r, g, b))
+        # Soft subject silhouette in center 9:16 frame
+        d.ellipse([(272, 168), (368, 268)], fill=(58, 66, 82))
+        d.rounded_rectangle([(232, 272), (408, 468)], radius=48, fill=(48, 56, 72))
 
     # Overlay layer (RGBA) for B1 translucent panels
     ov = Image.new("RGBA", (ZPPOS_W, ZPPOS_H), (0, 0, 0, 0))

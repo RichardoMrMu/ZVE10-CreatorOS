@@ -18,11 +18,11 @@ from .simulator import render_lcd_simulation
 from .usb_guard import detect_connected_zve10, verify_directory_manifest
 from .web_studio import serve_studio
 
-DEMO_SCRIPT = """吃灰的一代索尼 ZV-E10 别卖！今天把翻转屏直接变成免费机内提词器。
+DEMO_SCRIPT = """索尼 ZV-E10 翻转屏直接变身机内提词器，对着镜头读词眼睛不漂移。
 ---
-9:16 抖音小红书安全区直接叠在屏幕上，再也不怕点赞栏和字幕挡脸！
+9:16 抖音小红书安全区直接叠在屏幕上，右侧互动栏与底部字幕区一目了然。
 ---
-左下实时直方图、右下电子水平仪同屏显示，12 款防过曝胶片色一键直出。
+左下实时直方图、右下电子水平仪同屏显示，14 款高光安全胶片与 Log 配方一键直出。
 """
 
 
@@ -50,7 +50,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     sz_p.add_argument("-o", "--out", type=str, default="SAFEZONES.zppose")
 
     lut_p = sub.add_parser(
-        "lut", help="Export 12 Highlight-Safe film looks to .zplook (+ optional .cube)."
+        "lut", help="Export 14 Highlight-Safe film/Log looks to .zplook (+ optional .cube)."
     )
     lut_p.add_argument("-o", "--out", type=str, default="CREATOR_PRO_12.zplook")
     lut_p.add_argument("--cube-dir", type=str, default=None)
