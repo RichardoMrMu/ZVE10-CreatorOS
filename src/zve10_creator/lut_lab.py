@@ -49,9 +49,7 @@ def build_tone_curve96(
             k = 1.0 + 4.5 * strength
             compressed = (1.0 - math.exp(-k * excess)) / (1.0 - math.exp(-k))
             ceiling = 1.0 - 0.045 * strength
-            y = 0.72 + (ceiling - 0.72) * (
-                (1.0 - strength) * excess + strength * compressed
-            )
+            y = 0.72 + (ceiling - 0.72) * ((1.0 - strength) * excess + strength * compressed)
         # Shadow lift (filmic fade floor)
         y = shadow_lift * 0.08 + y * (1.0 - shadow_lift * 0.08)
         val = int(round(max(0.0, min(1.0, y)) * 4095))

@@ -203,7 +203,9 @@ def _find_look(look_id: str | None) -> Any:
 
 
 class StudioHandler(BaseHTTPRequestHandler):
-    def _send(self, code: int, body: bytes, ctype: str, extra_headers: dict[str, str] | None = None) -> None:
+    def _send(
+        self, code: int, body: bytes, ctype: str, extra_headers: dict[str, str] | None = None
+    ) -> None:
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -233,7 +235,9 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._send(200, data.encode("utf-8"), "application/json; charset=utf-8")
             return
         if path == "/api/pp-guide":
-            data = json.dumps([p.to_dict() for p in SONY_ZVE10_PP_RECIPES], ensure_ascii=False, indent=2)
+            data = json.dumps(
+                [p.to_dict() for p in SONY_ZVE10_PP_RECIPES], ensure_ascii=False, indent=2
+            )
             self._send(200, data.encode("utf-8"), "application/json; charset=utf-8")
             return
         if path == "/api/looks":
@@ -284,7 +288,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                     for s in plan.slides
                 ],
             }
-            self._send(200, json.dumps(resp, ensure_ascii=False, indent=2).encode("utf-8"), "application/json; charset=utf-8")
+            self._send(
+                200,
+                json.dumps(resp, ensure_ascii=False, indent=2).encode("utf-8"),
+                "application/json; charset=utf-8",
+            )
             return
         if path == "/api/preview.png":
             payload = self._read_json()
@@ -330,7 +338,11 @@ class StudioHandler(BaseHTTPRequestHandler):
                 "graded_exposure": rep_graded.to_dict(),
                 "comparison_png_b64": base64.b64encode(png_bytes).decode("ascii"),
             }
-            self._send(200, json.dumps(resp, ensure_ascii=False, indent=2).encode("utf-8"), "application/json; charset=utf-8")
+            self._send(
+                200,
+                json.dumps(resp, ensure_ascii=False, indent=2).encode("utf-8"),
+                "application/json; charset=utf-8",
+            )
             return
         self._send(404, b'{"error":"not_found"}', "application/json")
 

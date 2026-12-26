@@ -192,7 +192,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.cmd == "pp-guide":
-        print(json.dumps([p.to_dict() for p in SONY_ZVE10_PP_RECIPES], ensure_ascii=False, indent=2))
+        print(
+            json.dumps([p.to_dict() for p in SONY_ZVE10_PP_RECIPES], ensure_ascii=False, indent=2)
+        )
         return 0
 
     if args.cmd == "sd-detect":
