@@ -1,8 +1,11 @@
-"""Comprehensive unit & binary-compatibility test suite for ZVE10-CreatorOS."""
+"""Comprehensive unit, binary-compatibility, post-studio & Visual Studio v3 API tests."""
 
 from __future__ import annotations
 
 import json
+import threading
+import urllib.request
+from http.server import HTTPServer
 from pathlib import Path
 
 import pytest
@@ -10,23 +13,35 @@ from PIL import Image
 
 from zve10_creator import (
     ASPECT_PRESETS,
+    CREATOR_SCENE_WIZARDS,
     SONY_ZVE10_PP_RECIPES,
     OverlayFrame,
     analyze_exposure,
     apply_look_to_image,
+    build_batch_qc_report,
     build_creator_safezone_zppose,
+    build_custom_look,
     build_sd_pack,
     build_zplook_bundle,
     build_zppose_bundle,
     compile_prompter_zppose,
     detect_sony_sd_cards,
+    export_davinci_csv_markers,
+    export_edl_markers,
     export_look_to_cube,
+    export_prompter_srt,
     export_prompter_txt,
     get_signature_looks,
+    inspect_zplook_binary,
+    inspect_zppose_binary,
     match_reference_photo_to_look,
     parse_cube_to_look,
+    parse_sony_sidecar_xml,
     render_false_color_ire,
     render_grade_comparison_png,
+    render_lineart_preview_png,
+    render_rgb_parade_png,
+    render_zebra_overlay,
     rle_decode_2bit,
     rle_encode_2bit,
     slice_script,
@@ -40,7 +55,7 @@ from zve10_creator.formats import ZPPOS_H, ZPPOS_W
 from zve10_creator.lut_lab import apply_skin_red_guard, build_tone_curve96
 from zve10_creator.safezone import extract_photo_lineart_pixels
 from zve10_creator.simulator import quantize_rgba4444_channel, render_lcd_simulation
-from zve10_creator.web_studio import build_studio_html
+from zve10_creator.web_studio import StudioHandler, build_studio_html
 
 
 def test_rle_2bit_exact_roundtrip_and_crc32() -> None:
@@ -67,7 +82,7 @@ def test_rle_2bit_exact_roundtrip_and_crc32() -> None:
         verify_zppose_bundle(bytes(corrupted))
 
 
-def test_teleprompter_slicer_and_zppose_compiler() -> None:
+def test_teleprompter_slicer_srt_edl_csv_and_zppose() -> None:
     script = (
         "第一段开场白，今天给大家看索尼 ZV-E10 翻转屏提词器！\n---\n"
         "第二段重点：9:16 抖音安全区直接叠在取景器上，绝不挡脸。"
@@ -79,12 +94,26 @@ def test_teleprompter_slicer_and_zppose_compiler() -> None:
     assert "# TITLE: DemoVlog" in txt
     assert "---" in txt
 
+    # SRT, CMX 3600 EDL, and DaVinci CSV markers
+    srt = export_prompter_srt(plan)
+    assert "00:00:00,000 -->" in srt
+    assert "第二段重点" in srt
+
+    edl = export_edl_markers(plan, fps=30)
+    assert "TITLE: DEMOVLOG" in edl
+    assert "SLIDE_01" in edl
+    assert "ResolveColorBlue" in edl
+
+    csv_text = export_davinci_csv_markers(plan, fps=30)
+    assert "Timecode In,Timecode Out,Color,Name,Notes" in csv_text
+    assert "Slide 01" in csv_text
+
     raw = compile_prompter_zppose(plan, include_9x16_safezone=True)
     entries = verify_zppose_bundle(raw)
     assert len(entries) == len(plan.slides)
 
 
-def test_safezone_bundle_and_photo_lineart(tmp_path: Path) -> None:
+def test_safezone_bundle_and_photo_lineart_with_overlay(tmp_path: Path) -> None:
     raw = build_creator_safezone_zppose()
     entries = verify_zppose_bundle(raw)
     assert len(entries) == len(ASPECT_PRESETS)
@@ -96,16 +125,34 @@ def test_safezone_bundle_and_photo_lineart(tmp_path: Path) -> None:
             img.putpixel((x, y), (240, 230, 220))
     photo = tmp_path / "portrait.png"
     img.save(photo)
+
+    # Both Path and PIL Image inputs + safe-zone overlay compositing
     lineart = extract_photo_lineart_pixels(photo)
     assert len(lineart) == ZPPOS_W * ZPPOS_H
     assert any(v == 2 for v in lineart)
 
+    lineart_with_sz = extract_photo_lineart_pixels(img, overlay_preset="9x16_douyin")
+    assert any(v == 3 for v in lineart_with_sz)  # Amber safe-zone pixels present
 
-def test_highlight_safe_film_looks_and_cube_roundtrip(tmp_path: Path) -> None:
+    preview_png = render_lineart_preview_png(lineart_with_sz, flip_180=True)
+    assert preview_png[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_20_highlight_safe_looks_custom_builder_and_cube_roundtrip(tmp_path: Path) -> None:
     looks = get_signature_looks()
-    assert len(looks) == 14
+    assert len(looks) == 20
     look_ids = {lk.look_id for lk in looks}
-    assert {"slog2_rec709_pro", "hlg3_rec709_clean", "slog3_monitor"} <= look_ids
+    assert {
+        "slog2_rec709_pro",
+        "hlg3_rec709_clean",
+        "slog3_monitor",
+        "hasselblad_natural",
+        "kodak_2383_cine",
+        "leica_monochrom",
+        "fuji_eterna_cinema",
+        "sunset_golden_hour",
+        "cyberpunk_rain",
+    } <= look_ids
 
     # Highlight roll-off must strictly respond to strength parameter (monotonic & non-clipping)
     curve_mild = build_tone_curve96(contrast=0.2, highlight_rolloff=0.15)
@@ -118,11 +165,34 @@ def test_highlight_safe_film_looks_and_cube_roundtrip(tmp_path: Path) -> None:
     clamped = apply_skin_red_guard((1150, 40, -10, 0, 1024, 0, 0, 0, 1024))
     assert sum(clamped[:3]) <= 1065
 
-    # Full 14-look .zplook CRC32 verification
+    # Custom parametric look builder (color + true monochrome)
+    custom_color = build_custom_look(
+        name="Warm Cinema",
+        short_name="WMCIN",
+        contrast=0.24,
+        highlight_rolloff=0.55,
+        shadow_lift=0.06,
+        warmth=0.08,
+        saturation=1.1,
+        skin_guard=True,
+    )
+    assert sum(custom_color.mat3x3[:3]) <= 1065
+    assert len(verify_zplook_bundle(build_zplook_bundle([custom_color]))) == 1
+
+    custom_bw = build_custom_look(name="Mono Custom", short_name="MONO1", saturation=0.0)
+    assert custom_bw.mat3x3[0:3] == custom_bw.mat3x3[3:6] == custom_bw.mat3x3[6:9]
+
+    # Full 20-look .zplook CRC32 verification + Binary X-Ray inspector
     raw_zpl = build_zplook_bundle(looks)
     parsed = verify_zplook_bundle(raw_zpl)
-    assert len(parsed) == 14
+    assert len(parsed) == 20
     assert parsed[0]["look_id"] == "cc_classic_chrome"
+
+    xray = inspect_zplook_binary(raw_zpl)
+    assert xray["file_crc32_ok"] is True
+    assert xray["look_count"] == 20
+    assert all(item["crc32_ok"] and item["curve_monotonic"] for item in xray["looks"])
+    assert len(xray["looks"][0]["curve_24"]) == 24
 
     # Export to .cube and re-import cleanly
     cube_path = export_look_to_cube(looks[2], tmp_path / "gr_pos.cube", size=9)
@@ -139,14 +209,55 @@ def test_highlight_safe_film_looks_and_cube_roundtrip(tmp_path: Path) -> None:
     assert matched.skin_guard is True
 
 
+def test_binary_xray_zppose_and_sony_sidecar_xml() -> None:
+    sz_raw = build_creator_safezone_zppose()
+    report = inspect_zppose_binary(sz_raw, max_previews=2)
+    assert report["header_crc32_ok"] is True
+    assert report["frame_count"] == len(ASPECT_PRESETS)
+    assert report["frames"][0]["crc32_ok"] is True
+    assert report["frames"][0]["preview_png_b64"] is not None
+
+    sample_xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <NonRealTimeMeta xmlns="urn:schemas-professionalDisc:nonRealTimeMeta:ver.2.00">
+      <Duration value="900"/>
+      <CreationDate value="2026-12-26T18:00:00+08:00"/>
+      <Device manufacturer="Sony" modelName="ILCE-ZV-E10"/>
+      <VideoFormat>
+        <VideoFrame videoCodec="AVC_3840_2160_HP@L51" captureFps="29.97p"/>
+        <VideoLayout pixel="3840" numOfVerticalLine="2160"/>
+      </VideoFormat>
+      <LtcChangeTable tcFps="30">
+        <LtcChange frameCount="0" value="01000000" status="increment"/>
+      </LtcChangeTable>
+      <AcquisitionRecord>
+        <Group name="CameraUnitMetadataSet">
+          <Item name="CaptureGammaEquation" value="s-log2"/>
+        </Group>
+      </AcquisitionRecord>
+    </NonRealTimeMeta>"""
+    parsed = parse_sony_sidecar_xml(sample_xml)
+    assert parsed["source_format"] == "sony_nrt_xml"
+    assert parsed["device"]["modelName"] == "ILCE-ZV-E10"
+    assert parsed["duration_frames"] == 900
+    assert parsed["fps"] == "29.97p"
+    assert parsed["acquisition"]["CaptureGammaEquation"] == "s-log2"
+
+    parsed_json = parse_sony_sidecar_xml('{"camera": "ZV-E10", "fps": 30}')
+    assert parsed_json["source_format"] == "json_sidecar"
+    assert parsed_json["metadata"]["fps"] == 30
+
+
 def test_sd_pack_sync_manifest_simulator_and_cli(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     pack_dir = tmp_path / "sd_stage"
     res = build_sd_pack(pack_dir, script_text="第一段测试脚本。\n---\n第二段测试脚本。")
-    assert res.look_count == 14
+    assert res.look_count == 20
     assert res.prompter_slides == 2
     assert res.safezone_count == len(ASPECT_PRESETS)
+    assert (pack_dir / "ZPLOOK" / "CREATOR_PRO_20.zplook").exists()
+    assert (pack_dir / "PROMPTER" / "vlog_01.srt").exists()
+    assert (pack_dir / "PROMPTER" / "vlog_01.edl").exists()
 
     ok, errs = verify_directory_manifest(pack_dir)
     assert ok and not errs
@@ -178,21 +289,31 @@ def test_sd_pack_sync_manifest_simulator_and_cli(
     )
     assert sim_photo_png.exists() and Image.open(sim_photo_png).size == (640, 480)
 
-    # Web Studio v2 HTML sanity
+    # Web Studio v3 HTML sanity
     page = build_studio_html()
-    assert "ZVE10-CreatorOS Visual Studio v2" in page
-    assert "Ricoh GR Pos Roll-Off" in page
-    assert "/api/grade-preview" in page
+    assert "ZVE10-CreatorOS Visual Studio v3" in page
+    assert "Natural Medium-Format" in page
+    assert "Print 2383 Cinema" in page
+    assert "/api/color-lab" in page
+    assert "/api/inspect/builtin-zplook" in page
 
-    # CLI demo end-to-end
+    # CLI demo + scenes + inspect end-to-end
     cli_out = tmp_path / "cli_demo"
     assert main(["demo", "-o", str(cli_out)]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["ok"] is True
-    assert payload["looks"] == 14
+    assert payload["looks"] == 20
+
+    assert main(["scenes"]) == 0
+    scenes_out = json.loads(capsys.readouterr().out)
+    assert len(scenes_out) == len(CREATOR_SCENE_WIZARDS) == 6
+
+    assert main(["inspect", str(cli_out / "ZPLOOK" / "CREATOR_PRO_20.zplook")]) == 0
+    insp_out = json.loads(capsys.readouterr().out)
+    assert insp_out["file_crc32_ok"] is True and insp_out["look_count"] == 20
 
 
-def test_exposure_lab_grading_false_color_and_pp_guide(
+def test_exposure_lab_zebra_parade_batch_qc_and_pp_guide(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert len(SONY_ZVE10_PP_RECIPES) == 4
@@ -213,6 +334,16 @@ def test_exposure_lab_grading_false_color_and_pp_guide(
     assert fc.getpixel((10, 110)) == (85, 0, 170)  # Clip_Black purple
     assert fc.getpixel((10, 60)) == (255, 153, 204)  # Skin_Tone_Target pink
 
+    # Zebra overlays (95%+ highlights & 52-62 IRE skin band) + RGB Parade PNG
+    z_hi = render_zebra_overlay(img, threshold_ire=95.0, skin_band=False)
+    assert z_hi.size == img.size
+    assert z_hi.getpixel((0, 0)) != (255, 255, 255)  # Diagonal highlight stripe applied
+    z_skin = render_zebra_overlay(img, threshold_ire=95.0, skin_band=True)
+    assert z_skin.size == img.size
+
+    parade_png = render_rgb_parade_png(graded)
+    assert parade_png[:8] == b"\x89PNG\r\n\x1a\n"
+
     rep_orig = analyze_exposure(img)
     assert rep_orig.clipped_highlight_pct >= 20.0
     assert rep_orig.recommended_ev_delta < 0.0
@@ -222,16 +353,94 @@ def test_exposure_lab_grading_false_color_and_pp_guide(
     assert png_bytes[:8] == b"\x89PNG\r\n\x1a\n"
     assert rep_graded.clipped_highlight_pct < rep_orig.clipped_highlight_pct
 
-    # CLI grade & pp-guide commands
+    # Batch QC contact sheet + CLI grade / qc-batch / pp-guide commands
     src_img = tmp_path / "sample.png"
+    src_img2 = tmp_path / "sample2.png"
     img.save(src_img)
+    graded.save(src_img2)
+
+    qc_sheet, qc_items = build_batch_qc_report([src_img, src_img2], looks["portra_400_skin"])
+    assert qc_sheet[:8] == b"\x89PNG\r\n\x1a\n"
+    assert len(qc_items) == 2
+
     out_cmp = tmp_path / "cmp.png"
     assert main(["grade", str(src_img), "--look", "slog2_rec709_pro", "-o", str(out_cmp)]) == 0
     g_out = json.loads(capsys.readouterr().out)
     assert g_out["ok"] is True and out_cmp.exists()
+
+    out_qc = tmp_path / "batch_qc.png"
+    assert main(["qc-batch", str(src_img), str(src_img2), "-o", str(out_qc)]) == 0
+    qc_out = json.loads(capsys.readouterr().out)
+    assert qc_out["ok"] is True and qc_out["count"] == 2 and out_qc.exists()
+
     assert main(["pp-guide"]) == 0
     pp_out = json.loads(capsys.readouterr().out)
     assert any(p["profile_id"] == "pp7_slog2" for p in pp_out)
+
+
+def test_visual_studio_v3_http_api_roundtrip() -> None:
+    srv = HTTPServer(("127.0.0.1", 0), StudioHandler)
+    port = srv.server_address[1]
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        # GET endpoints
+        with urllib.request.urlopen(f"{base}/api/scenes") as r:
+            assert len(json.loads(r.read())) == 6
+        with urllib.request.urlopen(f"{base}/api/looks") as r:
+            assert len(json.loads(r.read())) == 20
+        with urllib.request.urlopen(f"{base}/api/inspect/builtin-zplook") as r:
+            insp = json.loads(r.read())
+            assert insp["file_crc32_ok"] is True and insp["look_count"] == 20
+        with urllib.request.urlopen(f"{base}/api/sidecar/sample") as r:
+            sc = json.loads(r.read())
+            assert sc["device"]["modelName"] == "ILCE-ZV-E10"
+
+        # POST /api/color-lab (custom sliders + zebra mode)
+        req = urllib.request.Request(
+            f"{base}/api/color-lab",
+            data=json.dumps(
+                {
+                    "sample": "portrait",
+                    "mode": "zebra_hi",
+                    "custom": {"name": "Test Custom", "contrast": 0.2, "highlight_rolloff": 0.5},
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req) as r:
+            cl = json.loads(r.read())
+            assert cl["orig_png_b64"] and cl["view_png_b64"] and cl["parade_png_b64"]
+            assert "Zebra" in cl["view_label"]
+
+        # POST /api/pose-preview + /api/download/prompter-srt + /api/download/prompter-edl
+        req_pose = urllib.request.Request(
+            f"{base}/api/pose-preview",
+            data=json.dumps({"sample": "portrait", "overlay_preset": "9x16_douyin"}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_pose) as r:
+            assert r.read()[:8] == b"\x89PNG\r\n\x1a\n"
+
+        req_srt = urllib.request.Request(
+            f"{base}/api/download/prompter-srt",
+            data=json.dumps({"text": "第一句\n---\n第二句"}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_srt) as r:
+            assert "00:00:00,000 -->" in r.read().decode("utf-8")
+
+        req_edl = urllib.request.Request(
+            f"{base}/api/download/prompter-edl",
+            data=json.dumps({"text": "第一句\n---\n第二句"}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_edl) as r:
+            assert "SLIDE_01" in r.read().decode("utf-8")
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
 
 def test_safe_sd_detect_and_backup_sync(tmp_path: Path) -> None:

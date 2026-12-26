@@ -116,13 +116,19 @@ def build_creator_safezone_zppose(presets: Sequence[str] | None = None) -> bytes
     return build_zppose_bundle(frames)
 
 
-def extract_photo_lineart_pixels(image_path: str | Path, *, edge_threshold: int = 42) -> bytes:
+def extract_photo_lineart_pixels(
+    image_source: str | Path | object,
+    *,
+    edge_threshold: int = 42,
+    overlay_preset: str | None = None,
+) -> bytes:
     """Convert any reference portrait/composition photo into a clean 640x480 2-bit .zppose frame."""
     if Image is None or ImageFilter is None or ImageOps is None:
         raise RuntimeError(
             "Pillow is required for photo lineart extraction (`pip install pillow`)."
         )
-    img = Image.open(image_path).convert("L")
+    raw_img = Image.open(image_source) if isinstance(image_source, (str, Path)) else image_source
+    img = raw_img.convert("L")  # type: ignore[union-attr]
     img = ImageOps.contain(img, (ZPPOS_W, ZPPOS_H))
     canvas = Image.new("L", (ZPPOS_W, ZPPOS_H), 0)
     canvas.paste(img, ((ZPPOS_W - img.width) // 2, (ZPPOS_H - img.height) // 2))
@@ -134,4 +140,39 @@ def extract_photo_lineart_pixels(image_path: str | Path, *, edge_threshold: int 
             out[i] = 2
         elif v >= edge_threshold:
             out[i] = 3
+
+    if overlay_preset and overlay_preset in ASPECT_PRESETS:
+        sz = build_safezone_pixels(overlay_preset)
+        for i, sv in enumerate(sz):
+            if sv > 0 and out[i] == 0:
+                out[i] = sv
     return bytes(out)
+
+
+def render_lineart_preview_png(
+    pixels: bytes,
+    *,
+    flip_180: bool = False,
+) -> bytes:
+    """Render 640x480 2-bit line-art pixels to a crisp high-contrast PNG for live Web Studio preview."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for lineart preview rendering.")
+    from io import BytesIO
+
+    rgba = bytearray(ZPPOS_W * ZPPOS_H * 4)
+    palette = (
+        (14, 18, 28, 255),
+        (0, 0, 0, 255),
+        (248, 250, 252, 255),
+        (255, 178, 36, 255),
+    )
+    for i, v in enumerate(pixels):
+        r, g, b, a = palette[v & 3]
+        p = i * 4
+        rgba[p], rgba[p + 1], rgba[p + 2], rgba[p + 3] = r, g, b, a
+    img = Image.frombytes("RGBA", (ZPPOS_W, ZPPOS_H), bytes(rgba))
+    if flip_180:
+        img = img.rotate(180)
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()

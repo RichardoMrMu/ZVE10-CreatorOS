@@ -260,7 +260,139 @@ SIGNATURE_LOOKS: list[ColorLookSpec] = [
         gamma=1.06,
         desc="PP10 HLG3 (BT.2020->Rec709) clean creator look — widest 8-bit dynamic range on ZV-E10.",
     ),
+    _look(
+        "hasselblad_natural",
+        "Natural Medium-Format",
+        "NMF-C",
+        (1016, 16, -8, -10, 1028, 6, -12, 18, 1018),
+        (6, -2, -4, 8, 122, 126, 124, 126),
+        contrast=0.14,
+        rolloff=0.44,
+        lift=0.08,
+        desc="Crisp neutral foliage greens, deep cobalt skies, and smooth medium-format skin roll-off.",
+    ),
+    _look(
+        "kodak_2383_cine",
+        "Print 2383 Cinema",
+        "P2383",
+        (1038, 18, -22, -20, 1022, 22, -18, 42, 1000),
+        (14, -12, -10, 14, 130, 124, 130, 128),
+        contrast=0.28,
+        rolloff=0.46,
+        lift=0.06,
+        desc="Theatrical print-film S-curve with warm golden highlights and clean cyan-tinted blacks.",
+    ),
+    _look(
+        "leica_monochrom",
+        "Silver Microcontrast Mono",
+        "SLV-M",
+        (320, 588, 116, 320, 588, 116, 320, 588, 116),
+        (0, 0, 0, 0, 0, 0, 0, 0),
+        contrast=0.38,
+        rolloff=0.42,
+        lift=0.04,
+        skin_guard=False,
+        desc="High-microcontrast silver-halide monochrome with smooth specular highlight protection.",
+    ),
+    _look(
+        "fuji_eterna_cinema",
+        "Eterna Cinema Soft",
+        "ETRNA",
+        (1004, 24, -4, -12, 1020, 16, -8, 28, 1004),
+        (4, -6, -4, 4, 112, 114, 112, 116),
+        contrast=-0.04,
+        rolloff=0.50,
+        lift=0.18,
+        desc="Low-contrast documentary cinema curve with gentle shadows and effortless grading headroom.",
+    ),
+    _look(
+        "sunset_golden_hour",
+        "Golden Hour Glow",
+        "GOLDH",
+        (1044, 26, -26, -6, 1026, 4, -22, 18, 1028),
+        (12, -8, 4, 10, 124, 122, 114, 124),
+        contrast=0.14,
+        rolloff=0.48,
+        lift=0.12,
+        desc="Warm late-afternoon sunlight palette with anti-red skin guard for luminous portraits.",
+    ),
+    _look(
+        "cyberpunk_rain",
+        "Neon Rain Night",
+        "NEONR",
+        (1012, -16, 28, -24, 1018, 30, 26, 46, 952),
+        (-16, 20, 16, -10, 134, 126, 138, 122),
+        contrast=0.26,
+        rolloff=0.44,
+        lift=0.10,
+        desc="Electric cyan-magenta night separation engineered to hold bright neon sign highlights.",
+    ),
 ]
+
+
+def build_custom_look(
+    *,
+    name: str = "My Custom Look",
+    short_name: str = "CUST1",
+    look_id: str = "custom_studio_look",
+    contrast: float = 0.15,
+    highlight_rolloff: float = 0.40,
+    shadow_lift: float = 0.08,
+    gamma: float = 1.0,
+    warmth: float = 0.0,
+    tint: float = 0.0,
+    saturation: float = 1.0,
+    skin_guard: bool = True,
+) -> ColorLookSpec:
+    """Build a hardware-valid ColorLookSpec from interactive studio slider values.
+
+    Args:
+        contrast: [-0.30 .. +0.45]
+        highlight_rolloff: [0.00 .. 1.00]
+        shadow_lift: [0.00 .. 0.35]
+        gamma: [0.75 .. 1.35]
+        warmth: [-0.20 .. +0.20] (negative=cool cyan/blue, positive=warm amber)
+        tint: [-0.15 .. +0.15] (negative=green, positive=magenta)
+        saturation: [0.00 .. 1.40] (0.0 produces true Rec.709 monochrome)
+        skin_guard: clamp red-channel row sum to avoid sunburned skin tones
+    """
+    sat = max(0.0, min(1.4, float(saturation)))
+    w = max(-0.20, min(0.20, float(warmth)))
+    ti = max(-0.15, min(0.15, float(tint)))
+    c = max(-0.30, min(0.45, float(contrast)))
+    ro = max(0.0, min(1.0, float(highlight_rolloff)))
+    sl = max(0.0, min(0.35, float(shadow_lift)))
+    gm = max(0.75, min(1.35, float(gamma)))
+
+    # Rec.709 saturation matrix blended with white-balance warmth/tint multipliers
+    lr, lg, lb = 0.2126, 0.7152, 0.0722
+    wr = 1.0 + 0.45 * w + 0.25 * ti
+    wg = 1.0 - 0.30 * ti
+    wb = 1.0 - 0.45 * w + 0.25 * ti
+
+    rows = [
+        (wr * (lr + (1 - lr) * sat), wr * (lg * (1 - sat)), wr * (lb * (1 - sat))),
+        (wg * (lr * (1 - sat)), wg * (lg + (1 - lg) * sat), wg * (lb * (1 - sat))),
+        (wb * (lr * (1 - sat)), wb * (lg * (1 - sat)), wb * (lb + (1 - lb) * sat)),
+    ]
+    mat = tuple(max(-4096, min(4096, int(round(val * 1024)))) for row in rows for val in row)
+    use_guard = skin_guard and sat > 0.05
+    safe_mat = apply_skin_red_guard(mat) if use_guard else mat
+    curve = build_tone_curve96(contrast=c, highlight_rolloff=ro, shadow_lift=sl, gamma=gm)
+    return ColorLookSpec(
+        look_id=look_id[:30],
+        name=name[:60],
+        short_name=short_name[:7],
+        mat3x3=safe_mat,
+        coef8=(0, 0, 0, 0, 128, 128, 128, 128),
+        gamma96=curve,
+        highlight_rolloff=ro,
+        skin_guard=use_guard,
+        description=(
+            f"Custom Studio Look (contrast={c:+.2f}, rolloff={ro:.2f}, "
+            f"warmth={w:+.2f}, sat={sat:.2f})"
+        ),
+    )
 
 
 def get_signature_looks() -> list[ColorLookSpec]:

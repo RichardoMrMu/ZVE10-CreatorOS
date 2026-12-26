@@ -1,13 +1,18 @@
-"""ZVE10-CreatorOS: All-in-one clean-room Creator Workbench & HUD modules for Sony ZV-E10."""
+"""ZVE10-CreatorOS v1.0: All-in-one clean-room Creator Workbench & HUD modules for Sony ZV-E10."""
 
 from .exposure_lab import (
+    CREATOR_SCENE_WIZARDS,
     SONY_ZVE10_PP_RECIPES,
+    CreatorScenePreset,
     ExposureReport,
     PictureProfileRecipe,
     analyze_exposure,
     apply_look_to_image,
+    build_batch_qc_report,
     render_false_color_ire,
     render_grade_comparison_png,
+    render_rgb_parade_png,
+    render_zebra_overlay,
 )
 from .formats import (
     ColorLookSpec,
@@ -20,16 +25,25 @@ from .formats import (
     verify_zppose_bundle,
 )
 from .lut_lab import (
+    build_custom_look,
     export_look_to_cube,
     export_signature_zplook,
     get_signature_looks,
     match_reference_photo_to_look,
     parse_cube_to_look,
 )
+from .post_studio import (
+    export_davinci_csv_markers,
+    export_edl_markers,
+    inspect_zplook_binary,
+    inspect_zppose_binary,
+    parse_sony_sidecar_xml,
+)
 from .prompter import (
     PrompterPlan,
     PrompterSlide,
     compile_prompter_zppose,
+    export_prompter_srt,
     export_prompter_txt,
     slice_script,
 )
@@ -37,6 +51,8 @@ from .safezone import (
     ASPECT_PRESETS,
     build_creator_safezone_zppose,
     build_safezone_pixels,
+    extract_photo_lineart_pixels,
+    render_lineart_preview_png,
 )
 from .sd_sync import (
     DetectedSdCard,
@@ -53,7 +69,9 @@ from .usb_guard import (
 
 __all__ = [
     "ASPECT_PRESETS",
+    "CREATOR_SCENE_WIZARDS",
     "ColorLookSpec",
+    "CreatorScenePreset",
     "DetectedSdCard",
     "ExposureReport",
     "HardwareDoctorReport",
@@ -65,7 +83,9 @@ __all__ = [
     "SdSyncResult",
     "analyze_exposure",
     "apply_look_to_image",
+    "build_batch_qc_report",
     "build_creator_safezone_zppose",
+    "build_custom_look",
     "build_safezone_pixels",
     "build_sd_pack",
     "build_zplook_bundle",
@@ -73,14 +93,24 @@ __all__ = [
     "compile_prompter_zppose",
     "detect_connected_zve10",
     "detect_sony_sd_cards",
+    "export_davinci_csv_markers",
+    "export_edl_markers",
     "export_look_to_cube",
+    "export_prompter_srt",
     "export_prompter_txt",
     "export_signature_zplook",
+    "extract_photo_lineart_pixels",
     "get_signature_looks",
+    "inspect_zplook_binary",
+    "inspect_zppose_binary",
     "match_reference_photo_to_look",
     "parse_cube_to_look",
+    "parse_sony_sidecar_xml",
     "render_false_color_ire",
     "render_grade_comparison_png",
+    "render_lineart_preview_png",
+    "render_rgb_parade_png",
+    "render_zebra_overlay",
     "rle_decode_2bit",
     "rle_encode_2bit",
     "slice_script",
@@ -89,4 +119,4 @@ __all__ = [
     "verify_zplook_bundle",
     "verify_zppose_bundle",
 ]
-__version__ = "0.2.0"
+__version__ = "1.0.0"

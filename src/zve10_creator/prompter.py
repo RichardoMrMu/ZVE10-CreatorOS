@@ -83,6 +83,13 @@ def slice_script(
                     cur_u += u
             if cur.strip():
                 wrapped_lines.append(cur.strip())
+            # Balance orphan trailing line (<= 2 units like a dangling char + punctuation)
+            if len(wrapped_lines) >= 2 and _weighted_char_len(wrapped_lines[-1]) <= 2.2:
+                prev = wrapped_lines[-2]
+                tail = wrapped_lines[-1]
+                if len(prev) > 4:
+                    wrapped_lines[-2] = prev[:-2].rstrip()
+                    wrapped_lines[-1] = prev[-2:] + tail
 
         for i in range(0, len(wrapped_lines), max_lines_per_slide):
             chunk = wrapped_lines[i : i + max_lines_per_slide]
@@ -276,6 +283,26 @@ def compile_prompter_zppose(
             )
         )
     return build_zppose_bundle(frames)
+
+
+def _format_srt_timestamp(seconds: float) -> str:
+    ms_total = max(0, int(round(seconds * 1000)))
+    hrs, rem = divmod(ms_total, 3_600_000)
+    mins, rem = divmod(rem, 60_000)
+    secs, ms = divmod(rem, 1000)
+    return f"{hrs:02d}:{mins:02d}:{secs:02d},{ms:03d}"
+
+
+def export_prompter_srt(plan: PrompterPlan) -> str:
+    """Export the exact teleprompter script plan as a timed .srt subtitle file for CapCut/DaVinci/PR."""
+    blocks: list[str] = []
+    cursor = 0.0
+    for idx, slide in enumerate(plan.slides, 1):
+        start_ts = _format_srt_timestamp(cursor)
+        end_ts = _format_srt_timestamp(cursor + slide.est_seconds)
+        blocks.append(f"{idx}\n{start_ts} --> {end_ts}\n" + "\n".join(slide.lines))
+        cursor += slide.est_seconds
+    return "\n\n".join(blocks) + ("\n" if blocks else "")
 
 
 def estimate_scroll_speed_px_per_sec(wpm: int, font_size: int = 24) -> int:

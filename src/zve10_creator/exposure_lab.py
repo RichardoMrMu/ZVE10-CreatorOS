@@ -304,3 +304,258 @@ def render_grade_comparison_png(
     buf = BytesIO()
     canvas.save(buf, format="PNG")
     return buf.getvalue(), rep_orig, rep_graded
+
+
+@dataclass(frozen=True)
+class CreatorScenePreset:
+    scene_id: str
+    title_zh: str
+    title_en: str
+    mode: str
+    shutter: str
+    aperture: str
+    iso: str
+    picture_profile: str
+    white_balance: str
+    zebra: str
+    focus_mode: str
+    recommended_look_id: str
+    safezone_preset: str
+    pro_tip_zh: str
+    pro_tip_en: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+CREATOR_SCENE_WIZARDS: tuple[CreatorScenePreset, ...] = (
+    CreatorScenePreset(
+        scene_id="indoor_talking_head",
+        title_zh="室内口播 / 知识博主 (9:16)",
+        title_en="Indoor Talking-Head Vlog (9:16)",
+        mode="Movie (M) · 4K 30p 100M",
+        shutter="1/60s (180° shutter)",
+        aperture="f/1.8 – f/2.8",
+        iso="ISO 100–400 (Fixed)",
+        picture_profile="PP Off · Neutral (-1 Contrast, -1 Sharpness)",
+        white_balance="Custom Kelvin (5200K–5600K) or AWB White Priority",
+        zebra="70 (Skin) / 100+",
+        focus_mode="AF-C · Face/Eye Priority ON · Wide/Zone",
+        recommended_look_id="vlog_clean_rec",
+        safezone_preset="9x16_douyin",
+        pro_tip_zh="主光置于镜头斜上方 45°，用伪色模式把脸部高光区控制在粉色 52–62 IRE，打开翻转屏提词器眼睛紧贴镜头。",
+        pro_tip_en="Place key light 45° above lens axis, keep face in 52–62 IRE pink band, and enable flip-screen teleprompter.",
+    ),
+    CreatorScenePreset(
+        scene_id="street_backlit",
+        title_zh="户外强光 / 黄金时刻扫街",
+        title_en="Golden-Hour Backlit Street",
+        mode="Aperture Priority (A) or Movie (M) + VND 2-5 Stop",
+        shutter="1/50s (24p) or >=1/500s (Stills)",
+        aperture="f/2.8 – f/5.6",
+        iso="ISO 125 (PP10) / Auto 100–1600",
+        picture_profile="PP10 · HLG3 (BT.2020 / 709) · Detail -5",
+        white_balance="Daylight 5500K (keeps warm golden light intact)",
+        zebra="95+ (Lower Limit 94+)",
+        focus_mode="AF-C · Tracking Flexible Spot",
+        recommended_look_id="gr_pos_rolloff",
+        safezone_preset="3x4_xhs_card",
+        pro_tip_zh="逆光天空极易过曝，建议压低 -0.3 至 -0.7 EV 配合 GR-RO / Classic Chrome 软肩高光曲线保住云层层次。",
+        pro_tip_en="Protect bright backlit skies with -0.3 to -0.7 EV and GR-RO soft-shoulder highlight roll-off.",
+    ),
+    CreatorScenePreset(
+        scene_id="night_neon",
+        title_zh="夜景霓虹 / 暗光电影扫街",
+        title_en="Night Neon Cinema Street",
+        mode="Movie (M) · 4K 24p 100M",
+        shutter="1/50s",
+        aperture="f/1.4 – f/2.0",
+        iso="ISO 800 – 3200 (Avoid PP8 S-Log3 in dark scenes)",
+        picture_profile="PP10 HLG3 or PP Off (cleanest 8-bit shadow noise floor)",
+        white_balance="3600K – 4200K (cool ambient + warm skin contrast)",
+        zebra="95+ (watch neon sign highlights)",
+        focus_mode="AF-C · Wide + Touch Tracking",
+        recommended_look_id="cinestill_800t",
+        safezone_preset="2.39_scope",
+        pro_tip_zh="暗光下优先用 HLG3 或 PP Off 减少 8-bit 暗部噪点，搭配 CineStill 800T 或 Neon Rain 配方压住霓虹灯牌高光。",
+        pro_tip_en="Use HLG3 or PP Off in low light for cleaner 8-bit shadows, paired with CineStill 800T or Neon Rain.",
+    ),
+    CreatorScenePreset(
+        scene_id="portrait_bokeh",
+        title_zh="自然光人像写真 / 咖啡厅探店",
+        title_en="Natural-Light Cafe Portrait",
+        mode="Aperture Priority (A) · RAW+JPG",
+        shutter="Min SS 1/125s",
+        aperture="f/1.4 – f/2.0",
+        iso="ISO 100 – 800",
+        picture_profile="PP Off · Portrait / Neutral",
+        white_balance="AWB Ambience Priority (or 5400K + A1/G0)",
+        zebra="70 (highlight cheek check)",
+        focus_mode="AF-C · Eye AF Human ON",
+        recommended_look_id="portra_400_skin",
+        safezone_preset="3x4_xhs_card",
+        pro_tip_zh="Portra 400 Skin Pro 开启了红通道肤色护盾（Skin Guard），窗边侧逆光下人像通透且不易泛红。",
+        pro_tip_en="Portra 400 Skin Pro activates the red-channel Skin Guard for natural luminous skin under window backlight.",
+    ),
+    CreatorScenePreset(
+        scene_id="slog2_cinema",
+        title_zh="户外大光比 S-Log2 后期调色",
+        title_en="Daylight S-Log2 Cinema Grading",
+        mode="Movie (M) · 4K 24p 100M + VND Filter",
+        shutter="1/50s",
+        aperture="f/2.8 – f/4.0",
+        iso="ISO 500 (Native Base ISO)",
+        picture_profile="PP7 · S-Log2 · S-Gamut3.Cine · Saturation +8 · Detail -7",
+        white_balance="Manual Kelvin (never AWB during Log clip)",
+        zebra="100+ (ETTR +1.3 to +1.7 EV)",
+        focus_mode="AF-C · Transition Speed 3 · Shift Sensitivity 2",
+        recommended_look_id="slog2_rec709_pro",
+        safezone_preset="2.39_scope",
+        pro_tip_zh="ZV-E10 8-bit 拍 S-Log2 务必向右曝光 +1.3~+1.7 EV，并用 SL2-N 监看 LUT + 伪色检查阴影不要掉进紫色 <5 IRE。",
+        pro_tip_en="ETTR +1.3 to +1.7 EV in 8-bit S-Log2 and monitor with SL2-N + False Color so shadows stay above 5 IRE.",
+    ),
+    CreatorScenePreset(
+        scene_id="macro_product",
+        title_zh="桌面产品开箱 / 数码评测",
+        title_en="Desk Product Showcase & Review",
+        mode="Movie (M) · Product Showcase Mode ON",
+        shutter="1/60s (30p) or 1/120s (60p B-roll)",
+        aperture="f/2.8 – f/4.0 (keep product sharp)",
+        iso="ISO 100 – 250",
+        picture_profile="PP Off · Neutral or PP10 HLG3",
+        white_balance="Fixed to Key Light Kelvin (5600K)",
+        zebra="95+ (protect metallic/glass reflections)",
+        focus_mode="Product Showcase Set ON · Wide AF",
+        recommended_look_id="hasselblad_natural",
+        safezone_preset="16x9_vlog",
+        pro_tip_zh="搭配 Natural Medium-Format 配方保持数码产品金属/绿色/蓝色还原准确，并用安全区避开 B站/小红书进度条。",
+        pro_tip_en="Use Natural Medium-Format for accurate neutral product colors and enable Product Showcase AF.",
+    ),
+)
+
+
+def render_zebra_overlay(
+    image: Any,
+    *,
+    threshold_ire: float = 95.0,
+    skin_band: bool = False,
+) -> Any:
+    """Render crisp broadcast diagonal zebra stripes over clipped highlights (or 52-62 IRE skin)."""
+    if Image is None:
+        raise RuntimeError("Pillow is required for Zebra overlay rendering.")
+    rgb = image.convert("RGB")
+    w, h = rgb.size
+    luma = rgb.convert("L")
+    l_bytes = luma.tobytes()
+    out = bytearray(rgb.tobytes())
+    thr_val = int(round((threshold_ire / 100.0) * 255.0))
+    for y in range(h):
+        row_off = y * w
+        for x in range(w):
+            v = l_bytes[row_off + x]
+            hit_hi = v >= thr_val
+            hit_skin = skin_band and (133 <= v <= 159)
+            if (hit_hi or hit_skin) and ((x + y) % 8 < 4):
+                p = (row_off + x) * 3
+                if hit_hi:
+                    out[p], out[p + 1], out[p + 2] = 255, 45, 45
+                else:
+                    out[p], out[p + 1], out[p + 2] = 255, 140, 210
+    return Image.frombytes("RGB", (w, h), bytes(out))
+
+
+def render_rgb_parade_png(image: Any, *, width: int = 540, height: int = 150) -> bytes:
+    """Render a crisp 3-channel RGB histogram parade PNG for broadcast color balance inspection."""
+    if Image is None or ImageDraw is None or ImageFont is None:
+        raise RuntimeError("Pillow is required for RGB parade rendering.")
+    rgb = image.convert("RGB")
+    hist = rgb.histogram()
+    ch_data = [hist[0:256], hist[256:512], hist[512:768]]
+    colors = [(248, 113, 113), (74, 222, 128), (96, 165, 250)]
+    labels = ["RED", "GREEN", "BLUE"]
+
+    canvas = Image.new("RGB", (width, height), (11, 15, 23))
+    draw = ImageDraw.Draw(canvas)
+    font = ImageFont.load_default()
+    for fp in (r"C:\Windows\Fonts\msyhbd.ttc", r"C:\Windows\Fonts\consolab.ttf"):
+        if Path(fp).exists():
+            font = ImageFont.truetype(fp, 12)
+            break
+
+    panel_w = (width - 24) // 3
+    plot_top = 24
+    plot_bot = height - 14
+    plot_h = max(20, plot_bot - plot_top)
+
+    for idx in range(3):
+        x0 = 6 + idx * (panel_w + 6)
+        x1 = x0 + panel_w
+        draw.rounded_rectangle(
+            [(x0, 4), (x1, height - 4)], radius=6, fill=(18, 24, 36), outline=(42, 54, 72)
+        )
+        draw.text((x0 + 8, 7), labels[idx], fill=colors[idx], font=font)
+        # Downsample 256 bins into 32 bars
+        raw32 = [sum(ch_data[idx][b * 8 : (b + 1) * 8]) for b in range(32)]
+        peak = max(1, max(raw32))
+        clip_pct = 100.0 * sum(ch_data[idx][245:]) / max(1, sum(ch_data[idx]))
+        draw.text(
+            (x1 - 58, 7),
+            f"{clip_pct:.1f}%",
+            fill=(255, 90, 90) if clip_pct >= 3.0 else (148, 163, 184),
+            font=font,
+        )
+        bar_w = max(2, (panel_w - 16) // 32)
+        for bi, val in enumerate(raw32):
+            bh = max(1, int(round(plot_h * val / peak)))
+            bx = x0 + 8 + bi * bar_w
+            draw.rectangle([(bx, plot_bot - bh), (bx + bar_w - 1, plot_bot)], fill=colors[idx])
+
+    buf = BytesIO()
+    canvas.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def build_batch_qc_report(
+    image_paths: list[str | Path],
+    spec: ColorLookSpec,
+    *,
+    thumb_width: int = 320,
+) -> tuple[bytes, list[dict[str, Any]]]:
+    """Batch-grade & audit multiple ZV-E10 frames into a single QC contact-sheet PNG + JSON rows."""
+    if Image is None or ImageDraw is None or ImageFont is None:
+        raise RuntimeError("Pillow is required for batch QC reporting.")
+    if not image_paths:
+        raise ValueError("image_paths must not be empty")
+
+    rows_meta: list[dict[str, Any]] = []
+    strips: list[Any] = []
+    for p in image_paths:
+        path = Path(p)
+        img = Image.open(path).convert("RGB")
+        png_bytes, rep_orig, rep_graded = render_grade_comparison_png(
+            img, spec, panel_width=thumb_width
+        )
+        strips.append(Image.open(BytesIO(png_bytes)).convert("RGB"))
+        rows_meta.append(
+            {
+                "file": path.name,
+                "original_clip_pct": rep_orig.clipped_highlight_pct,
+                "graded_clip_pct": rep_graded.clipped_highlight_pct,
+                "mean_ire": rep_graded.mean_ire,
+                "skin_zone_pct": rep_graded.skin_zone_pct,
+                "recommended_ev_delta": rep_graded.recommended_ev_delta,
+                "verdict": rep_graded.verdict,
+            }
+        )
+
+    total_w = max(s.width for s in strips)
+    total_h = sum(s.height + 8 for s in strips) + 8
+    sheet = Image.new("RGB", (total_w, total_h), (10, 14, 20))
+    y = 4
+    for s in strips:
+        sheet.paste(s, (0, y))
+        y += s.height + 8
+
+    buf = BytesIO()
+    sheet.save(buf, format="PNG")
+    return buf.getvalue(), rows_meta

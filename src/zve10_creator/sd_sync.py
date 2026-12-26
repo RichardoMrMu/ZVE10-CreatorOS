@@ -13,7 +13,13 @@ from typing import Any
 
 from .formats import verify_zplook_bundle, verify_zppose_bundle
 from .lut_lab import export_look_to_cube, export_signature_zplook, get_signature_looks
-from .prompter import compile_prompter_zppose, export_prompter_txt, slice_script
+from .post_studio import export_edl_markers
+from .prompter import (
+    compile_prompter_zppose,
+    export_prompter_srt,
+    export_prompter_txt,
+    slice_script,
+)
 from .safezone import build_creator_safezone_zppose
 from .usb_guard import sha256_file, verify_directory_manifest
 
@@ -90,21 +96,29 @@ def build_sd_pack(
 
     written: list[Path] = []
 
-    # 1. Highlight-safe 12-look .zplook bundle + verification
-    zplook_path = export_signature_zplook(zplook_dir / "CREATOR_PRO_12.zplook")
+    # 1. Highlight-safe 20-look .zplook bundle + verification
+    zplook_path = export_signature_zplook(zplook_dir / "CREATOR_PRO_20.zplook")
     looks_meta = verify_zplook_bundle(zplook_path.read_bytes())
     written.append(zplook_path)
 
     if include_cube_exports:
         cube_dir.mkdir(parents=True, exist_ok=True)
-        for spec in get_signature_looks()[:3]:
+        for spec in get_signature_looks()[:5]:
             written.append(export_look_to_cube(spec, cube_dir / f"{spec.look_id}.cube", size=9))
 
-    # 2. Teleprompter script (.txt + binary ZPPOS01 .zppose with 9:16 safe-zone!)
+    # 2. Teleprompter script (.txt + .srt + .edl + binary ZPPOS01 .zppose with 9:16 safe-zone!)
     plan = slice_script(script_text, title=script_title)
     txt_path = prompter_dir / "vlog_01.txt"
     txt_path.write_text(export_prompter_txt(plan), encoding="utf-8")
     written.append(txt_path)
+
+    srt_path = prompter_dir / "vlog_01.srt"
+    srt_path.write_text(export_prompter_srt(plan), encoding="utf-8")
+    written.append(srt_path)
+
+    edl_path = prompter_dir / "vlog_01.edl"
+    edl_path.write_text(export_edl_markers(plan), encoding="utf-8")
+    written.append(edl_path)
 
     prompter_zpp = zppose_dir / "PROMPTER.zppose"
     prompter_raw = compile_prompter_zppose(plan, include_9x16_safezone=True)

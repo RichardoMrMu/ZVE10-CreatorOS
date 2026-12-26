@@ -1,4 +1,4 @@
-"""Unified CLI for ZVE10-CreatorOS."""
+"""Unified CLI for ZVE10-CreatorOS v1.0."""
 
 from __future__ import annotations
 
@@ -8,10 +8,27 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from .exposure_lab import SONY_ZVE10_PP_RECIPES, render_grade_comparison_png
+from .exposure_lab import (
+    CREATOR_SCENE_WIZARDS,
+    SONY_ZVE10_PP_RECIPES,
+    build_batch_qc_report,
+    render_grade_comparison_png,
+)
 from .formats import verify_zplook_bundle, verify_zppose_bundle
 from .lut_lab import export_look_to_cube, export_signature_zplook, get_signature_looks
-from .prompter import compile_prompter_zppose, export_prompter_txt, slice_script
+from .post_studio import (
+    export_davinci_csv_markers,
+    export_edl_markers,
+    inspect_zplook_binary,
+    inspect_zppose_binary,
+    parse_sony_sidecar_xml,
+)
+from .prompter import (
+    compile_prompter_zppose,
+    export_prompter_srt,
+    export_prompter_txt,
+    slice_script,
+)
 from .safezone import build_creator_safezone_zppose
 from .sd_sync import build_sd_pack, detect_sony_sd_cards, sync_pack_to_sd
 from .simulator import render_lcd_simulation
@@ -22,14 +39,17 @@ DEMO_SCRIPT = """索尼 ZV-E10 翻转屏直接变身机内提词器，对着镜�
 ---
 9:16 抖音小红书安全区直接叠在屏幕上，右侧互动栏与底部字幕区一目了然。
 ---
-左下实时直方图、右下电子水平仪同屏显示，14 款高光安全胶片与 Log 配方一键直出。
+左下实时直方图、右下电子水平仪同屏显示，20 款高光安全胶片与 Log 配方一键直出。
 """
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="zve10-creator",
-        description="ZVE10-CreatorOS: Flip-Screen Teleprompter, 9:16 Safe Zones, Highlight-Safe Film Lab & USB Doctor.",
+        description=(
+            "ZVE10-CreatorOS v1.0: Flip-Screen Teleprompter, 9:16 Safe Zones, "
+            "20 Highlight-Safe Film/Log Looks, False-Color IRE & Visual Studio v3."
+        ),
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -40,19 +60,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     demo_p.add_argument("-o", "--out", type=str, default="zve10_sd_pack")
 
     pr_p = sub.add_parser(
-        "prompter", help="Compile a script file into PROMPTER.txt + .zppose deck."
+        "prompter",
+        help="Compile a script file into PROMPTER.txt + .srt + .edl + .zppose deck.",
     )
     pr_p.add_argument("script_file", type=str)
     pr_p.add_argument("-o", "--out-dir", type=str, default="prompter_out")
+    pr_p.add_argument("--wpm", type=int, default=210)
     pr_p.add_argument("--no-safezone", action="store_true")
 
     sz_p = sub.add_parser("safezone", help="Export 9:16 Douyin/XHS + cinema aspect .zppose bundle.")
     sz_p.add_argument("-o", "--out", type=str, default="SAFEZONES.zppose")
 
     lut_p = sub.add_parser(
-        "lut", help="Export 14 Highlight-Safe film/Log looks to .zplook (+ optional .cube)."
+        "lut", help="Export 20 Highlight-Safe film/Log looks to .zplook (+ optional .cube)."
     )
-    lut_p.add_argument("-o", "--out", type=str, default="CREATOR_PRO_12.zplook")
+    lut_p.add_argument("-o", "--out", type=str, default="CREATOR_PRO_20.zplook")
     lut_p.add_argument("--cube-dir", type=str, default=None)
 
     sync_p = sub.add_parser(
@@ -61,9 +83,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     sync_p.add_argument("-o", "--out", type=str, required=True)
     sync_p.add_argument("--script", type=str, default=None)
 
-    web_p = sub.add_parser("web", help="Launch local zero-dependency interactive Web Studio v2.")
+    web_p = sub.add_parser("web", help="Launch local zero-dependency interactive Visual Studio v3.")
     web_p.add_argument("--host", type=str, default="127.0.0.1")
     web_p.add_argument("--port", type=int, default=8765)
+    web_p.add_argument("--open", action="store_true", help="Automatically open browser tab.")
 
     grade_p = sub.add_parser(
         "grade", help="Grade a real JPG/PNG frame with a film/Log look + False-Color IRE report."
@@ -72,6 +95,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     grade_p.add_argument("--look", type=str, default="gr_pos_rolloff")
     grade_p.add_argument("-o", "--out", type=str, default="grade_comparison.png")
 
+    qc_p = sub.add_parser(
+        "qc-batch", help="Batch-grade & audit multiple frames into a QC contact sheet PNG."
+    )
+    qc_p.add_argument("images", nargs="+", help="Input JPG/PNG image paths.")
+    qc_p.add_argument("--look", type=str, default="portra_400_skin")
+    qc_p.add_argument("-o", "--out", type=str, default="qc_contact_sheet.png")
+
+    insp_p = sub.add_parser(
+        "inspect", help="Binary X-Ray inspector for .zplook, .zppose, or Sony M01.XML sidecars."
+    )
+    insp_p.add_argument("file_path", type=str)
+
+    sub.add_parser("scenes", help="Print 6 ZV-E10 ready-to-shoot creator scene recipes.")
     sub.add_parser("pp-guide", help="Print Sony ZV-E10 PP7/PP8/PP10 exposure cheat sheets.")
     sub.add_parser("sd-detect", help="Read-only scan for mounted Sony SD cards.")
 
@@ -101,10 +137,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "prompter":
         text = Path(args.script_file).read_text(encoding="utf-8")
-        plan = slice_script(text, title=Path(args.script_file).stem)
+        plan = slice_script(text, title=Path(args.script_file).stem, wpm=args.wpm)
         out = Path(args.out_dir)
         out.mkdir(parents=True, exist_ok=True)
         (out / "vlog_script.txt").write_text(export_prompter_txt(plan), encoding="utf-8")
+        (out / "subtitles.srt").write_text(export_prompter_srt(plan), encoding="utf-8")
+        (out / "markers.edl").write_text(export_edl_markers(plan), encoding="utf-8")
+        (out / "markers.csv").write_text(export_davinci_csv_markers(plan), encoding="utf-8")
         raw = compile_prompter_zppose(plan, include_9x16_safezone=not args.no_safezone)
         entries = verify_zppose_bundle(raw)
         (out / "PROMPTER.zppose").write_bytes(raw)
@@ -115,6 +154,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "slides": len(entries),
                     "est_seconds": plan.total_seconds,
                     "zppose_bytes": len(raw),
+                    "exports": [
+                        "vlog_script.txt",
+                        "subtitles.srt",
+                        "markers.edl",
+                        "markers.csv",
+                        "PROMPTER.zppose",
+                    ],
                     "out_dir": str(out.resolve()),
                 },
                 ensure_ascii=False,
@@ -188,7 +234,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0 if ok else 1
 
     if args.cmd == "web":
-        serve_studio(host=args.host, port=args.port)
+        serve_studio(host=args.host, port=args.port, open_browser=args.open)
+        return 0
+
+    if args.cmd == "scenes":
+        print(
+            json.dumps([s.to_dict() for s in CREATOR_SCENE_WIZARDS], ensure_ascii=False, indent=2)
+        )
         return 0
 
     if args.cmd == "pp-guide":
@@ -205,6 +257,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "sd-install":
         res = sync_pack_to_sd(args.pack_dir, args.sd_root, dry_run=not args.apply)
         print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "inspect":
+        p = Path(args.file_path)
+        raw = p.read_bytes()
+        suf = p.suffix.lower()
+        if suf == ".zplook" or raw[:8] == b"ZPLOOK01":
+            rep_bin = inspect_zplook_binary(raw)
+        elif suf == ".zppose" or raw[:8] == b"ZPPOS01\x00":
+            rep_bin = inspect_zppose_binary(raw, max_previews=0)
+        else:
+            rep_bin = parse_sony_sidecar_xml(raw.decode("utf-8", errors="replace"))
+        print(json.dumps(rep_bin, ensure_ascii=False, indent=2))
         return 0
 
     if args.cmd == "grade":
@@ -227,6 +292,23 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "original_exposure": rep_orig.to_dict(),
                     "graded_exposure": rep_graded.to_dict(),
                 },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.cmd == "qc-batch":
+        looks = {lk.look_id: lk for lk in get_signature_looks()}
+        if args.look not in looks:
+            raise SystemExit(f"Unknown look '{args.look}'. Available: {', '.join(looks)}")
+        png_bytes, rows = build_batch_qc_report(args.images, looks[args.look])
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(png_bytes)
+        print(
+            json.dumps(
+                {"ok": True, "out_png": str(out.resolve()), "count": len(rows), "shots": rows},
                 ensure_ascii=False,
                 indent=2,
             )

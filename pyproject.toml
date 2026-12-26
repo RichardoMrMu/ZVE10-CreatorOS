@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zve10-creator-os"
-version = "0.1.0"
-description = "All-in-one clean-room Creator Workbench, Flip-Screen Teleprompter, 9:16 Safe-Zone, Highlight-Safe Film LUT Lab & C99/LVGL HUD Modules for Sony ZV-E10."
+version = "1.0.0"
+description = "All-in-one clean-room Creator Workbench: Visual Studio v3, 20 Highlight-Safe Film/Log Looks, Flip-Screen Teleprompter + SRT/EDL, False-Color IRE & Zebra, Pose Line-Art, Binary X-Ray & C99/LVGL HUD for Sony ZV-E10."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"

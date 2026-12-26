@@ -170,6 +170,11 @@ def detect_connected_zve10() -> HardwareDoctorReport:
         "Always copy SD-card bundles (.zplook / .zppose / PROMPTER) to a formatted SD card.",
         "Keep a verified SHA256 backup of your original SD settings before testing new packs.",
     ]
+    if any(d.pid == "0D95" and d.libusbk_ready for d in devices):
+        notes.append(
+            "Tip: ZV-E10 PID_0D95 is bound to libusbk, so Windows hides Mass Storage drive letters. "
+            "Use a standalone USB SD card reader (keeps libusbk intact) or switch camera USB mode to MTP."
+        )
     return HardwareDoctorReport(
         os_name=os_name,
         detected_devices=devices,

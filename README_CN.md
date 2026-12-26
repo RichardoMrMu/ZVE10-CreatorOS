@@ -1,10 +1,10 @@
 <div align="center">
 
-# ZVE10-CreatorOS
+# ZVE10-CreatorOS v1.0
 
-**专为 Sony ZV-E10 打造的开源创作者工作台：翻转屏提词器 · 双联直方图与电子水平仪 HUD · 9:16 社交安全区 · 14 套高光安全胶片与 Log 色彩引擎 · 广播级伪色 IRE 曝光分析 · 本地可视化 Web Studio。**
+**专为 Sony ZV-E10 打造的开源全链路创作者工作台：6 大标签 Visual Studio v3 · 20 套高光安全胶片与 Log 配方 · 6 维自定义滑块设计器 · 翻转屏提词器 + SRT/EDL 字幕标记 · 广播级伪色 IRE / 斑马纹 / RGB 波形 · 构图线稿 `.zppose` · 二进制透视仪 · 便携 C99 HUD。**
 
-原生 `.zplook` / `.zppose` 二进制打包与 CRC32 校验 · 便携 C99 `640×480` HUD 模块 · 只读 USB 硬件自检与 SHA-256 自动备份同步。
+Windows 双击启动（`Launch_ZVE10_CreatorOS.bat`）· 零 Node/npm 依赖 · USB 只读自检与 SHA-256 自动备份安全同步。
 
 [![CI](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -15,7 +15,7 @@
 
 <br />
 
-![ZVE10-CreatorOS 真实引擎演示](assets/demo.gif)
+![ZVE10-CreatorOS v1.0 真实引擎演示](assets/demo.gif)
 
 **高清实录演示视频（100% 真实引擎渲染输出）：**
 [16:9 横屏完整演示 MP4](assets/zve10_showcase_landscape_16x9.mp4) · [9:16 竖屏演示 MP4（适配抖音/小红书）](assets/zve10_showcase_vertical_9x16.mp4)
@@ -24,69 +24,85 @@
 
 ---
 
-## 核心特色能力与真实样例
+## v1.0 六大核心能力与真实样例
 
-### 1. 180° 翻转屏提词器 + 9:16 社交安全区 + 双联 HUD
-- **贴近镜头轴线的提词卡编译**：粘贴任意中英文口播稿，自动切分节奏并同时输出 `PROMPTER/*.txt` 定时字幕与带 CRC32 校验的二进制 `PROMPTER.zppose`（`ZPPOS01` 2-bit RLE 压缩），支持 180° 自拍翻转镜像。
-- **9:16 抖音 / 小红书防遮挡安全区**：精准标出右侧点赞评论栏、底部文案区以及 `3:4` / `2.39:1` / `16:9` / `4:3` / `1:1` 常用画幅框。
-- **双联实时直方图 + 电子水平仪 HUD**：C99 `640×480` `RGBA4444` 模块将 32 阶实时直方图与电子水平仪分别布置在 9:16 画面左右留白区，同屏清晰呈现曝光与水平倾角。
+### 1. 零依赖 Visual Studio v3 工作台 + Windows 双击启动
+双击 [`Launch_ZVE10_CreatorOS.bat`](Launch_ZVE10_CreatorOS.bat)（或执行 `zve10-creator web --open`）即刻在浏览器打开暗黑专业影院风本地工作台（`http://127.0.0.1:8765`，支持中英双语切换）：
+- **Tab 1 · 6 大场景机身向导 & USB/SD 硬件自检**：点击场景（室内口播 / 黄金时刻扫街 / 夜景霓虹 / 自然人像 / S-Log2 大光比 / 桌面数码开箱）直接给出完整快门、光圈、ISO、图像配置文件、斑马纹与安全区配置；原生 Win32 SetupAPI 只读检测 `VID_054C` 相机并支持安全 SD 卡一键预演与写入。
+- **Tab 2 · 20 款实时调色工坊 & 6 维滑块设计器**：可拖动原图/调色分屏幕布，一键切换 **调色直出 / 广播伪色 IRE / 95%+ 高光斑马纹 / 52–62 IRE 肤色斑马纹**，下方实时渲染三通道 **RGB Parade 波形图**；支持 6 维参数滑块零代码定制配方与 **参考图以图仿色**，一键导出 `.zplook` 和 `.cube`。
+- **Tab 3 · 翻转屏提词器 + 浏览器滚词排练 + SRT/EDL 导出**：粘贴口播稿一份多用，实时生成带真实照片底图的 `640×480` 模拟屏与浏览器镜像排练器，并同源导出机内 `PROMPTER.zppose`、剪映/PR `.srt` 字幕和达芬奇 CMX 3600 `.edl` / `.csv` 时间线标记。
+- **Tab 4 · 构图线稿 `.zppose` 实时工坊**：上传任意人像姿势或产品构图参考图，滑动阈值实时提取 `640×480` 2-bit RLE 透明线稿并叠加 `9:16` 抖音/小红书安全区与 180° 翻转预览。
+- **Tab 5 · 二进制透视仪 & 索尼 `M01.XML` 元数据解析**：拖拽任意 `.zplook` 或 `.zppose` 即时校验文件/条目 CRC32、绘制 96 点高光软肩 SVG 曲线、核验红通道肤色护盾；支持解析索尼机身旁挂 `C0001M01.XML` 与 JSON 元数据。
+- **Tab 6 · ZV-E10 PP7/PP8/PP10 指南 & 180° 快门速算器**：内置 24p/25p/30p/60p/120p 180° 快门法则计算器与索尼 8-bit 常用图像配置文件基准 ISO/曝光速查卡。
 
 <p align="center">
-  <img src="assets/example_lcd_prompter_hud.png" alt="640x480 翻转屏提词器与双联 HUD 真实样例" width="680" />
+  <img src="assets/example_web_studio_live.png" alt="Visual Studio v3 Tab 1：6大场景向导、只读 USB 自检与安全 SD 同步" width="900" />
+</p>
+
+<p align="center">
+  <img src="assets/example_color_lab_v3.png" alt="Visual Studio v3 Tab 2：交互分屏调色工坊、RGB Parade 波形与 6 维自定义滑块设计器" width="900" />
 </p>
 
 ---
 
-### 2. 14 套高光安全胶片 & Log 色彩引擎 + 广播级伪色 IRE 曝光分析
-- **高光软肩 Roll-Off + 肤色护盾**：每套配方均结合 `3×3` 定点色彩矩阵、96 点单调软肩高光 Roll-Off 曲线与红通道肤色防过饱和保护（黑白配方 `Acros True Mono` 采用纯 Rec.709 亮度矩阵）。
-- **ZV-E10 8-bit 专属 Log/HDR 监看**：内置 **PP7 S-Log2**、**PP8 S-Log3**、**PP10 HLG3** 与 **口播直出** 四套拍摄参数速查表（基准 ISO、目标 EV 与斑马纹阈值）及对应监看配方。
-- **广播级伪色 IRE 热力图 + EV 建议**：离线对真实 JPG/PNG 画面秒级输出曝光诊断——**粉色 52–62 IRE 肤色健康区**、**绿色 38–48 IRE 18% 灰**、**橙色 88–96 IRE 高光预警**、**红色 >96 IRE 过曝**，并自动给出 EV 调整建议。
-- **`.cube` 3D LUT 与参考图吸色**：支持将任意 `.cube` LUT 转为机内 `.zplook`，也支持从参考图自动提取色彩配方并同步导出 `.cube` 供达芬奇 / PR / OBS 使用。
+### 2. 20 套高光安全胶片 & Log 色彩引擎 + 专业曝光实验室
+- **20 款内置配方**：每套配方均结合 `3×3` 定点色彩矩阵、96 点单调软肩高光 Roll-Off 曲线与 Anti-Red 肤色护盾（黑白配方采用纯亮度矩阵）：
+  - *胶片与电影感（17 套）*：`Classic Chrome Safe` · `Classic Neg Daylight` · `Ricoh GR Pos Roll-Off` · `Portra 400 Skin Pro` · `CineStill 800T Night` · `Acros True Mono` · `HK Emerald Cinema` · `Tokyo Airy Cyan` · `Kodachrome 64 Warm` · `Vlog Studio Clean` · `Teal & Orange Blockbuster` · `Natural Medium-Format` · `Print 2383 Cinema` · `Silver Microcontrast Mono` · `Eterna Cinema Soft` · `Golden Hour Glow` · `Neon Rain Night`
+  - *ZV-E10 8-bit Log/HDR 监看（3 套）*：`S-Log2 Rec709 Natural (PP7)` · `S-Log3 Rec709 Monitor (PP8)` · `HLG3 Rec709 Vivid (PP10)`
+- **伪色 IRE + 斑马纹 + RGB 波形 + 批量质检**：精准定位 **粉色 52–62 IRE 肤色健康区**、**红色 >95/96 IRE 过曝高光**、实时 R/G/B 通道溢出百分比，并可通过 `zve10-creator qc-batch` 一键输出多图曝光质检联系表。
 
 <p align="center">
   <img src="assets/example_portrait_grading_ire.png" alt="窗边口播人像 Portra 400 Skin Pro 实时调色与伪色 IRE 分析" width="900" />
 </p>
 
 <p align="center">
-  <img src="assets/example_street_rolloff_ire.png" alt="黄金时刻高反差街景高光 Roll-Off 与伪色 IRE 分析" width="900" />
+  <img src="assets/example_zebra_parade.png" alt="街景 95%+ 过曝斑马纹、人像 52-62 IRE 肤色斑马纹与三通道 RGB Parade 波形" width="900" />
 </p>
 
 ---
 
-### 3. 零依赖本地可视化 Web Studio v2 与安全备份同步
-- **浏览器打开即用（`zve10-creator web`）**：在 `http://127.0.0.1:8765` 一站式完成实机 USB 只读检测（原生 Win32 SetupAPI 识别 `VID_054C`）、实时 640×480 翻转屏提词预览、实拍样片上传调色与伪色 IRE 分析，以及一键下载 `.zplook` / `.zppose`。
-- **硬件与存储安全设计**：PC 端对相机 USB 全程只读，绝不触碰相机闪存或 NVRAM；`sd-install` 默认 dry-run 预演，写入前先验 `MANIFEST.sha256` 并自动将旧配置备份至 `.zve10_creator_backup/<时间戳>/`，绝不修改 `DCIM/` 与 `PRIVATE/` 下的任何照片视频，拷贝完成后逐文件复验 SHA-256。
+### 3. 翻转屏提词器 + 构图线稿 + 二进制透视仪
 
 <p align="center">
-  <img src="assets/example_web_studio_live.png" alt="ZVE10-CreatorOS Visual Studio v2 实机运行截图" width="900" />
+  <img src="assets/example_lcd_prompter_hud.png" alt="640x480 翻转屏提词器与双联 HUD 真实样例" width="430" />
+  &nbsp;
+  <img src="assets/example_pose_lineart.png" alt="640x480 真实人像提取构图线稿叠加 9:16 抖音安全区" width="430" />
+</p>
+
+<p align="center">
+  <img src="assets/example_binary_xray_v3.png" alt="Visual Studio v3 Tab 5：.zplook 二进制透视 96 点 SVG 曲线与索尼 M01.XML 解析" width="900" />
 </p>
 
 ---
 
-## 30 秒上手与可复现样例命令
+## 30 秒上手与可复现命令
 
 ```bash
 git clone https://github.com/RichardoMrMu/ZVE10-CreatorOS.git
 cd ZVE10-CreatorOS
 pip install -e ".[imaging]"
 
-# 1. 只读检测已连接的 Sony ZV-E10 USB 状态
+# 启动本地 Visual Studio v3 并自动打开浏览器（Windows 也可直接双击 Launch_ZVE10_CreatorOS.bat）
+zve10-creator web --open
+
+# 只读检测已连接的 Sony ZV-E10 USB 状态（绝不碰闪存）
 zve10-creator doctor
 
-# 2. 直接用内置真实样片体验实时调色 + 广播级伪色 IRE 三联分析图
-zve10-creator grade examples/samples/cafe_vlog_portrait.jpg --look portra_400_skin -o portrait_ire.png
-zve10-creator grade examples/samples/tokyo_golden_street.jpg --look gr_pos_rolloff -o street_ire.png
-
-# 3. 查看索尼 ZV-E10 PP7 / PP8 / PP10 曝光与斑马纹速查表
+# 查看 6 大场景一键机身配置与 PP7/PP8/PP10 曝光速查表
+zve10-creator scenes
 zve10-creator pp-guide
 
-# 4. 一键生成带 SHA-256 完整性校验的 SD 卡创作者资源包
+# 体验真实样片调色 + 伪色 IRE 三联图，或批量生成多图曝光质检联系表
+zve10-creator grade examples/samples/cafe_vlog_portrait.jpg --look portra_400_skin -o portrait_ire.png
+zve10-creator qc-batch examples/samples/cafe_vlog_portrait.jpg examples/samples/tokyo_golden_street.jpg -o batch_qc.png
+
+# 一键生成带 SHA-256 校验的完整 SD 卡创作者资源包（20款Look + 提词器 + SRT/EDL + LUT）
 zve10-creator demo -o ./my_zve10_sd
 
-# 5. 启动零依赖本地可视化 Web 工作台
-zve10-creator web
+# 二进制透视校验任意 .zplook / .zppose 或解析索尼 M01.XML
+zve10-creator inspect ./my_zve10_sd/ZPLOOK/CREATOR_PRO_20.zplook
 
-# 6. 安全预演 / 备份写入已挂载的 SD 卡
+# 安全预演 / 自动备份写入已挂载 SD 卡（绝不修改 DCIM/PRIVATE）
 zve10-creator sd-install ./my_zve10_sd G:\
 zve10-creator sd-install ./my_zve10_sd G:\ --apply
 ```
@@ -95,8 +111,13 @@ zve10-creator sd-install ./my_zve10_sd G:\ --apply
 
 净室 C99 便携实现（对齐 `640×480`、`RGBA4444` 16 阶色板与 `rot180` 翻转屏坐标），每次提交均在 GitHub Actions 用 `gcc -std=c99 -Wall -Wextra -Werror` 编译并执行全部不变量单测：
 - `overlay_prompter.c`：REC 联动自动滚词 + W/T 变焦拨杆调速/切卡
-- `overlay_level_hist.c`：双联实时直方图（含高光/暗部溢出告警）+ 电子水平仪
+- `overlay_level_hist.c`：双联 32 阶实时直方图（含高光/暗部溢出告警）+ 电子水平仪
 - `overlay_safezone.c`：抖音/小红书 9:16 安全区计算 + 博主一键场景预设
+
+## 安全原则
+
+- **USB 全程只读**：`doctor` 仅通过 Win32 SetupAPI 读取设备状态，绝不触碰相机闪存或 NVRAM。
+- **零触碰媒体原片**：`sd-install` 默认 dry-run 预演，写入前先验 `MANIFEST.sha256` 并把旧配置备份至 `.zve10_creator_backup/<时间戳>/`，绝不触碰 `DCIM/` 与 `PRIVATE/`。
 
 ## 开源协议
 
