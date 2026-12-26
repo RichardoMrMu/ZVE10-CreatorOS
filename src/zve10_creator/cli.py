@@ -8,11 +8,12 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from .exposure_lab import SONY_ZVE10_PP_RECIPES, render_grade_comparison_png
 from .formats import verify_zplook_bundle, verify_zppose_bundle
 from .lut_lab import export_look_to_cube, export_signature_zplook, get_signature_looks
 from .prompter import compile_prompter_zppose, export_prompter_txt, slice_script
 from .safezone import build_creator_safezone_zppose
-from .sd_sync import build_sd_pack
+from .sd_sync import build_sd_pack, detect_sony_sd_cards, sync_pack_to_sd
 from .simulator import render_lcd_simulation
 from .usb_guard import detect_connected_zve10, verify_directory_manifest
 from .web_studio import serve_studio
@@ -60,9 +61,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     sync_p.add_argument("-o", "--out", type=str, required=True)
     sync_p.add_argument("--script", type=str, default=None)
 
-    web_p = sub.add_parser("web", help="Launch local zero-dependency interactive Web Studio.")
+    web_p = sub.add_parser("web", help="Launch local zero-dependency interactive Web Studio v2.")
     web_p.add_argument("--host", type=str, default="127.0.0.1")
     web_p.add_argument("--port", type=int, default=8765)
+
+    grade_p = sub.add_parser(
+        "grade", help="Grade a real JPG/PNG frame with a film/Log look + False-Color IRE report."
+    )
+    grade_p.add_argument("image_path", type=str)
+    grade_p.add_argument("--look", type=str, default="gr_pos_rolloff")
+    grade_p.add_argument("-o", "--out", type=str, default="grade_comparison.png")
+
+    sub.add_parser("pp-guide", help="Print Sony ZV-E10 PP7/PP8/PP10 exposure cheat sheets.")
+    sub.add_parser("sd-detect", help="Read-only scan for mounted Sony SD cards.")
+
+    sdi_p = sub.add_parser(
+        "sd-install", help="Safely sync a verified pack to a mounted SD card (dry-run by default)."
+    )
+    sdi_p.add_argument("pack_dir", type=str)
+    sdi_p.add_argument("sd_root", type=str)
+    sdi_p.add_argument("--apply", action="store_true", help="Actually copy files with auto-backup.")
 
     args = parser.parse_args(argv)
 
@@ -171,6 +189,46 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "web":
         serve_studio(host=args.host, port=args.port)
+        return 0
+
+    if args.cmd == "pp-guide":
+        print(json.dumps([p.to_dict() for p in SONY_ZVE10_PP_RECIPES], ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "sd-detect":
+        cards = [c.to_dict() for c in detect_sony_sd_cards()]
+        print(json.dumps({"sd_cards": cards}, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "sd-install":
+        res = sync_pack_to_sd(args.pack_dir, args.sd_root, dry_run=not args.apply)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "grade":
+        from PIL import Image
+
+        looks = {lk.look_id: lk for lk in get_signature_looks()}
+        if args.look not in looks:
+            raise SystemExit(f"Unknown look '{args.look}'. Available: {', '.join(looks)}")
+        img = Image.open(args.image_path)
+        png_bytes, rep_orig, rep_graded = render_grade_comparison_png(img, looks[args.look])
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(png_bytes)
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "out_png": str(out.resolve()),
+                    "look": args.look,
+                    "original_exposure": rep_orig.to_dict(),
+                    "graded_exposure": rep_graded.to_dict(),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
         return 0
 
     return 0

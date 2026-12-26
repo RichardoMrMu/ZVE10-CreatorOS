@@ -10,20 +10,27 @@ from PIL import Image
 
 from zve10_creator import (
     ASPECT_PRESETS,
+    SONY_ZVE10_PP_RECIPES,
     OverlayFrame,
+    analyze_exposure,
+    apply_look_to_image,
     build_creator_safezone_zppose,
     build_sd_pack,
     build_zplook_bundle,
     build_zppose_bundle,
     compile_prompter_zppose,
+    detect_sony_sd_cards,
     export_look_to_cube,
     export_prompter_txt,
     get_signature_looks,
     match_reference_photo_to_look,
     parse_cube_to_look,
+    render_false_color_ire,
+    render_grade_comparison_png,
     rle_decode_2bit,
     rle_encode_2bit,
     slice_script,
+    sync_pack_to_sd,
     verify_directory_manifest,
     verify_zplook_bundle,
     verify_zppose_bundle,
@@ -96,22 +103,25 @@ def test_safezone_bundle_and_photo_lineart(tmp_path: Path) -> None:
 
 def test_highlight_safe_film_looks_and_cube_roundtrip(tmp_path: Path) -> None:
     looks = get_signature_looks()
-    assert len(looks) == 12
+    assert len(looks) == 14
+    look_ids = {lk.look_id for lk in looks}
+    assert {"slog2_rec709_pro", "hlg3_rec709_clean", "slog3_monitor"} <= look_ids
 
-    # Highlight roll-off keeps monotonic curve and prevents hard clip saturation
-    curve = build_tone_curve96(contrast=0.3, highlight_rolloff=0.55)
-    assert len(curve) == 96
-    assert all(curve[i] <= curve[i + 1] for i in range(95))
-    assert curve[-1] <= 4095
+    # Highlight roll-off must strictly respond to strength parameter (monotonic & non-clipping)
+    curve_mild = build_tone_curve96(contrast=0.2, highlight_rolloff=0.15)
+    curve_strong = build_tone_curve96(contrast=0.2, highlight_rolloff=0.60)
+    assert len(curve_strong) == 96
+    assert all(curve_strong[i] <= curve_strong[i + 1] for i in range(95))
+    assert curve_strong[-1] < curve_mild[-1] <= 4095
 
     # Skin red guard clamps excessive R-row sum
     clamped = apply_skin_red_guard((1150, 40, -10, 0, 1024, 0, 0, 0, 1024))
     assert sum(clamped[:3]) <= 1065
 
-    # Full 12-look .zplook CRC32 verification
+    # Full 14-look .zplook CRC32 verification
     raw_zpl = build_zplook_bundle(looks)
     parsed = verify_zplook_bundle(raw_zpl)
-    assert len(parsed) == 12
+    assert len(parsed) == 14
     assert parsed[0]["look_id"] == "cc_classic_chrome"
 
     # Export to .cube and re-import cleanly
@@ -134,7 +144,7 @@ def test_sd_pack_sync_manifest_simulator_and_cli(
 ) -> None:
     pack_dir = tmp_path / "sd_stage"
     res = build_sd_pack(pack_dir, script_text="第一段测试脚本。\n---\n第二段测试脚本。")
-    assert res.look_count == 12
+    assert res.look_count == 14
     assert res.prompter_slides == 2
     assert res.safezone_count == len(ASPECT_PRESETS)
 
@@ -156,14 +166,88 @@ def test_sd_pack_sync_manifest_simulator_and_cli(
     )
     assert sim_png.exists() and Image.open(sim_png).size == (640, 480)
 
-    # Web Studio HTML sanity
+    # Web Studio v2 HTML sanity
     page = build_studio_html()
-    assert "ZVE10-CreatorOS Studio" in page
+    assert "ZVE10-CreatorOS Visual Studio v2" in page
     assert "Ricoh GR Pos Roll-Off" in page
+    assert "/api/grade-preview" in page
 
     # CLI demo end-to-end
     cli_out = tmp_path / "cli_demo"
     assert main(["demo", "-o", str(cli_out)]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["ok"] is True
-    assert payload["looks"] == 12
+    assert payload["looks"] == 14
+
+
+def test_exposure_lab_grading_false_color_and_pp_guide(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert len(SONY_ZVE10_PP_RECIPES) == 4
+    # Create synthetic test image with bright clipped sky + skin-tone band + dark shadows
+    img = Image.new("RGB", (160, 120), (145, 145, 145))
+    for y in range(30):
+        for x in range(160):
+            img.putpixel((x, y), (255, 255, 255))  # >96 IRE clipped
+    for y in range(100, 120):
+        for x in range(160):
+            img.putpixel((x, y), (4, 4, 4))  # <5 IRE crushed
+
+    looks = {lk.look_id: lk for lk in get_signature_looks()}
+    graded = apply_look_to_image(img, looks["gr_pos_rolloff"])
+    assert graded.size == img.size
+    fc = render_false_color_ire(img)
+    assert fc.getpixel((10, 5)) == (255, 0, 0)  # Clip_White red
+    assert fc.getpixel((10, 110)) == (85, 0, 170)  # Clip_Black purple
+    assert fc.getpixel((10, 60)) == (255, 153, 204)  # Skin_Tone_Target pink
+
+    rep_orig = analyze_exposure(img)
+    assert rep_orig.clipped_highlight_pct >= 20.0
+    assert rep_orig.recommended_ev_delta < 0.0
+
+    # Roll-off look must reduce clipped highlight pixels!
+    png_bytes, _, rep_graded = render_grade_comparison_png(img, looks["gr_pos_rolloff"])
+    assert png_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+    assert rep_graded.clipped_highlight_pct < rep_orig.clipped_highlight_pct
+
+    # CLI grade & pp-guide commands
+    src_img = tmp_path / "sample.png"
+    img.save(src_img)
+    out_cmp = tmp_path / "cmp.png"
+    assert main(["grade", str(src_img), "--look", "slog2_rec709_pro", "-o", str(out_cmp)]) == 0
+    g_out = json.loads(capsys.readouterr().out)
+    assert g_out["ok"] is True and out_cmp.exists()
+    assert main(["pp-guide"]) == 0
+    pp_out = json.loads(capsys.readouterr().out)
+    assert any(p["profile_id"] == "pp7_slog2" for p in pp_out)
+
+
+def test_safe_sd_detect_and_backup_sync(tmp_path: Path) -> None:
+    pack_dir = tmp_path / "pack"
+    build_sd_pack(pack_dir, script_text="Test SD sync.\n---\nSlide 2.")
+
+    fake_sd = tmp_path / "SONY_SD"
+    (fake_sd / "DCIM" / "100MSDCF").mkdir(parents=True)
+    media_file = fake_sd / "DCIM" / "100MSDCF" / "DSC00001.JPG"
+    media_file.write_bytes(b"precious-user-photo")
+    (fake_sd / "ZPLOOK").mkdir()
+    (fake_sd / "ZPLOOK" / "OLD.zplook").write_bytes(b"old-look-data")
+
+    cards = detect_sony_sd_cards([fake_sd])
+    assert len(cards) == 1
+    assert cards[0].is_sony_formatted is True
+    assert "DCIM" in cards[0].markers_found
+    assert cards[0].has_existing_zplook is True
+
+    # Dry-run writes nothing
+    dry = sync_pack_to_sd(pack_dir, fake_sd, dry_run=True)
+    assert dry["dry_run"] is True
+    assert not (fake_sd / "ZPPOSE").exists()
+
+    # Apply backs up old ZPLOOK, copies & verifies SHA256, and NEVER touches DCIM
+    applied = sync_pack_to_sd(pack_dir, fake_sd, dry_run=False)
+    assert applied["ok"] is True
+    assert applied["backup_dir"] is not None
+    assert (Path(applied["backup_dir"]) / "ZPLOOK" / "OLD.zplook").read_bytes() == b"old-look-data"
+    assert (fake_sd / "ZPPOSE" / "PROMPTER.zppose").exists()
+    assert media_file.read_bytes() == b"precious-user-photo"

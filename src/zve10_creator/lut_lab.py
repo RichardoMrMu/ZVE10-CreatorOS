@@ -45,16 +45,12 @@ def build_tone_curve96(
         # Soft-shoulder highlight roll-off (prevents clipping in bright sky / specular skin!)
         if highlight_rolloff > 0.0 and y > 0.72:
             excess = (y - 0.72) / 0.28
-            rolled = 1.0 - math.exp(-excess * (1.0 + 2.2 * highlight_rolloff)) / (
-                1.0 - math.exp(-(1.0 + 2.2 * highlight_rolloff))
-            )
-            # Blend smoothly toward compressed ceiling
-            y = 0.72 + 0.28 * (
-                (1.0 - highlight_rolloff) * excess + highlight_rolloff * (1.0 - rolled)
-            )
-            y = min(
-                0.985,
-                0.72 + 0.265 * (1.0 - math.exp(-2.4 * excess)) / (1.0 - math.exp(-2.4)),
+            strength = max(0.0, min(1.0, highlight_rolloff))
+            k = 1.0 + 4.5 * strength
+            compressed = (1.0 - math.exp(-k * excess)) / (1.0 - math.exp(-k))
+            ceiling = 1.0 - 0.045 * strength
+            y = 0.72 + (ceiling - 0.72) * (
+                (1.0 - strength) * excess + strength * compressed
             )
         # Shadow lift (filmic fade floor)
         y = shadow_lift * 0.08 + y * (1.0 - shadow_lift * 0.08)
@@ -241,6 +237,30 @@ SIGNATURE_LOOKS: list[ColorLookSpec] = [
         lift=0.0,
         gamma=1.18,
         desc="Clean monitoring LUT curve for previewing S-Log3 footage on the ZV-E10 LCD.",
+    ),
+    _look(
+        "slog2_rec709_pro",
+        "S-Log2 Rec709 Natural (8-bit)",
+        "SL2-N",
+        (1026, 8, -10, -8, 1030, 2, -6, 10, 1020),
+        (4, -2, 0, 4, 126, 128, 126, 128),
+        contrast=0.28,
+        rolloff=0.46,
+        lift=0.02,
+        gamma=1.12,
+        desc="8-bit-safe S-Log2 (PP7) Rec.709 monitoring look with smooth skin & zero shadow banding.",
+    ),
+    _look(
+        "hlg3_rec709_clean",
+        "HLG3 Rec709 Vivid (PP10)",
+        "HLG3V",
+        (1022, 10, -8, -6, 1026, 4, -8, 12, 1020),
+        (6, -4, -2, 6, 126, 126, 124, 128),
+        contrast=0.18,
+        rolloff=0.40,
+        lift=0.04,
+        gamma=1.06,
+        desc="PP10 HLG3 (BT.2020->Rec709) clean creator look — widest 8-bit dynamic range on ZV-E10.",
     ),
 ]
 

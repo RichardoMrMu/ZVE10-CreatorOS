@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+import os
+import platform
+import shutil
+from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +15,7 @@ from .formats import verify_zplook_bundle, verify_zppose_bundle
 from .lut_lab import export_look_to_cube, export_signature_zplook, get_signature_looks
 from .prompter import compile_prompter_zppose, export_prompter_txt, slice_script
 from .safezone import build_creator_safezone_zppose
-from .usb_guard import sha256_file
+from .usb_guard import sha256_file, verify_directory_manifest
 
 DEFAULT_FALSECOLOR_TXT = """# ZVE10-CreatorOS False Color IRE Thresholds (Monitoring Only)
 # IRE_MIN IRE_MAX COLOR_HEX LABEL
@@ -141,3 +145,138 @@ def build_sd_pack(
         safezone_count=len(sz_entries),
         manifest_path=mf_path,
     )
+
+
+SONY_SD_MARKERS = ("DCIM", "PRIVATE", "AVF_INFO")
+SAFE_SYNC_ITEMS = ("ZPLOOK", "ZPPOSE", "PROMPTER", "FALSECOLOR.TXT", "CREATOR_PRESETS.json")
+
+
+@dataclass(frozen=True)
+class DetectedSdCard:
+    mount_path: str
+    is_sony_formatted: bool
+    markers_found: list[str]
+    has_existing_zplook: bool
+    has_existing_zppose: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def detect_sony_sd_cards(candidate_roots: list[str | Path] | None = None) -> list[DetectedSdCard]:
+    """Read-only scan for mounted removable SD cards (highlights Sony DCIM/PRIVATE cards)."""
+    roots: list[Path] = []
+    if candidate_roots is not None:
+        roots = [Path(p) for p in candidate_roots]
+    elif platform.system() == "Windows":
+        import ctypes
+
+        drive_mask = ctypes.windll.kernel32.GetLogicalDrives()
+        for idx in range(26):
+            if drive_mask & (1 << idx):
+                letter = chr(ord("A") + idx)
+                root_str = f"{letter}:\\"
+                # DRIVE_REMOVABLE = 2
+                if ctypes.windll.kernel32.GetDriveTypeW(root_str) == 2:
+                    roots.append(Path(root_str))
+    else:
+        for base in (Path("/Volumes"), Path("/media"), Path("/mnt")):
+            if base.is_dir():
+                for child in sorted(base.iterdir()):
+                    if child.is_dir():
+                        roots.append(child)
+
+    found: list[DetectedSdCard] = []
+    for root in roots:
+        if not root.exists():
+            continue
+        markers = [m for m in SONY_SD_MARKERS if (root / m).exists()]
+        found.append(
+            DetectedSdCard(
+                mount_path=str(root),
+                is_sony_formatted=bool(markers),
+                markers_found=markers,
+                has_existing_zplook=(root / "ZPLOOK").exists(),
+                has_existing_zppose=(root / "ZPPOSE").exists(),
+            )
+        )
+    return found
+
+
+def sync_pack_to_sd(
+    pack_dir: str | Path,
+    sd_root: str | Path,
+    *,
+    dry_run: bool = True,
+) -> dict[str, Any]:
+    """Safely copy a SHA256-verified Creator pack onto a mounted SD card with automatic backup.
+
+    Safety guarantees:
+      - Verifies pack_dir/MANIFEST.sha256 before touching sd_root;
+      - NEVER modifies or deletes DCIM/ or PRIVATE/ user media;
+      - Backs up pre-existing ZPLOOK/ZPPOSE/PROMPTER to .zve10_creator_backup/<timestamp>/;
+      - Re-verifies SHA256 of every copied file on the destination card.
+    """
+    src_root = Path(pack_dir).resolve()
+    dst_root = Path(sd_root).resolve()
+    ok, errs = verify_directory_manifest(src_root)
+    if not ok:
+        raise ValueError(f"Pack integrity verification failed: {errs}")
+    if not dst_root.is_dir():
+        raise FileNotFoundError(f"Destination SD root does not exist: {dst_root}")
+
+    planned_files: list[str] = []
+    for item in SAFE_SYNC_ITEMS:
+        sp = src_root / item
+        if sp.is_dir():
+            for child in sorted(sp.rglob("*")):
+                if child.is_file():
+                    planned_files.append(child.relative_to(src_root).as_posix())
+        elif sp.is_file():
+            planned_files.append(item)
+
+    if dry_run:
+        return {
+            "ok": True,
+            "dry_run": True,
+            "sd_root": str(dst_root),
+            "planned_files": planned_files,
+            "protected_untouched": ["DCIM", "PRIVATE", "AVF_INFO"],
+        }
+
+    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup_dir = dst_root / ".zve10_creator_backup" / ts
+    backed_up: list[str] = []
+    for item in SAFE_SYNC_ITEMS:
+        dp = dst_root / item
+        if dp.exists():
+            backup_dir.mkdir(parents=True, exist_ok=True)
+            target_bk = backup_dir / item
+            if dp.is_dir():
+                shutil.copytree(dp, target_bk, dirs_exist_ok=True)
+            else:
+                shutil.copy2(dp, target_bk)
+            backed_up.append(item)
+
+    verified: list[str] = []
+    for rel in planned_files:
+        sp = src_root / rel
+        dp = dst_root / rel
+        dp.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(sp, dp)
+        if sha256_file(sp) != sha256_file(dp):
+            raise RuntimeError(f"Post-copy SHA256 mismatch for {rel}")
+        verified.append(rel)
+
+    if hasattr(os, "sync"):
+        os.sync()
+
+    return {
+        "ok": True,
+        "dry_run": False,
+        "sd_root": str(dst_root),
+        "copied_and_verified": verified,
+        "backup_dir": str(backup_dir) if backed_up else None,
+        "backed_up_items": backed_up,
+        "protected_untouched": ["DCIM", "PRIVATE", "AVF_INFO"],
+    }
