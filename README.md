@@ -1,6 +1,6 @@
 <div align="center">
 
-# ZVE10-CreatorOS v4.0 (All-in-One Foolproof Personal Edition)
+# ZVE10-CreatorOS v4.1 (Rock-Solid All-in-One Foolproof Personal Edition)
 
 **The Complete, Zero-Brick, Foolproof All-in-One Creator Suite for Sony ZV-E10 & ZV-E10 II.**
 

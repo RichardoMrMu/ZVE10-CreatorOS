@@ -91,7 +91,13 @@ from zve10_creator.formats import ZPPOS_H, ZPPOS_W
 from zve10_creator.lut_lab import apply_skin_red_guard, build_tone_curve96
 from zve10_creator.safezone import extract_photo_lineart_pixels
 from zve10_creator.simulator import quantize_rgba4444_channel, render_lcd_simulation
-from zve10_creator.web_studio import StudioHandler, build_studio_html
+from zve10_creator.web_studio import (
+    CreatorStudioServer,
+    StudioHandler,
+    build_studio_html,
+    create_studio_server,
+    probe_existing_studio,
+)
 
 
 def test_rle_2bit_exact_roundtrip_and_crc32() -> None:
@@ -643,7 +649,7 @@ def _make_checker_image(w: int = 160, h: int = 120, cell: int = 8) -> Image.Imag
 
 
 def test_safe_roadmap_v3_burst_mfnr_focus_double_exp_and_dual_hud() -> None:
-    assert __version__ == "4.0.0"
+    assert __version__ == "4.1.0"
 
     # 1. Super-Burst Smart Culler locks onto the sharp frame over blurred frames
     sharp = _make_checker_image()
@@ -1049,3 +1055,128 @@ def test_personal_suite_v4_hdr_timelapse_exif_buttons_clips_and_guardian(
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_v41_server_reliability_concurrency_bad_json_port_fallback_and_rollback(
+    tmp_path: Path,
+) -> None:
+    import concurrent.futures
+    import socket
+
+    # 1. HTML includes v4.1 download buttons, in-UI rollback controls, and localStorage hooks
+    html_doc = build_studio_html()
+    for token in (
+        "v4.1 稳定自用版",
+        "burstDownloadBtn",
+        "deDownloadBtn",
+        "dualHudDownloadBtn",
+        "tlDownloadBtn",
+        "exifDownloadBtn",
+        "clipCsvDownloadBtn",
+        "sdRollbackBar",
+        "runSdRestore",
+        "savePreShootChecklist",
+        "resetPreShootChecklist",
+    ):
+        assert token in html_doc
+
+    # 2. Multi-threaded server handles concurrent requests + malformed JSON returns clean HTTP 400
+    srv, port = create_studio_server("127.0.0.1", 0)
+    assert isinstance(srv, CreatorStudioServer)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        assert probe_existing_studio("127.0.0.1", port) is True
+
+        # Concurrent GET requests must all succeed cleanly
+        def _fetch_status(_: int) -> int:
+            with urllib.request.urlopen(f"{base}/api/easy/status") as resp:
+                return resp.status
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            statuses = list(pool.map(_fetch_status, range(12)))
+        assert statuses == [200] * 12
+
+        # Malformed JSON & non-object JSON must return clean HTTP 400 JSON (never 500/crash)
+        for bad_body in (b"{broken-json", b"[1, 2, 3]"):
+            req = urllib.request.Request(
+                f"{base}/api/easy/photo-doctor",
+                data=bad_body,
+                headers={"Content-Type": "application/json"},
+            )
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(req)
+            assert exc_info.value.code == 400
+            err_payload = json.loads(exc_info.value.read().decode("utf-8"))
+            assert err_payload["ok"] is False and "invalid_json" in err_payload["error"]
+
+        # HTTP /api/personal/sd-restore roundtrip (dry-run + apply + traversal rejection)
+        fake_sd = tmp_path / "SD_V41"
+        (fake_sd / "DCIM" / "100MSDCF").mkdir(parents=True)
+        (fake_sd / "DCIM" / "100MSDCF" / "DSC00001.JPG").write_bytes(b"keep-me")
+        (fake_sd / "ZPLOOK").mkdir()
+        (fake_sd / "ZPLOOK" / "OLD.zplook").write_bytes(b"v1-data")
+        pack = tmp_path / "pack_v41"
+        build_sd_pack(pack, script_text="v41 rollback test")
+        sync_pack_to_sd(pack, fake_sd, dry_run=False)
+        snap_name = list_sd_backups(fake_sd)[0]["backup_name"]
+        (fake_sd / "ZPLOOK" / "OLD.zplook").write_bytes(b"mutated")
+
+        req_dry = urllib.request.Request(
+            f"{base}/api/personal/sd-restore",
+            data=json.dumps(
+                {"sd_root": str(fake_sd), "backup_name": snap_name, "dry_run": True}
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_dry) as r:
+            res_dry = json.loads(r.read())
+            assert res_dry["ok"] is True and res_dry["dry_run"] is True
+        assert (fake_sd / "ZPLOOK" / "OLD.zplook").read_bytes() == b"mutated"
+
+        req_app = urllib.request.Request(
+            f"{base}/api/personal/sd-restore",
+            data=json.dumps(
+                {"sd_root": str(fake_sd), "backup_name": snap_name, "dry_run": False}
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_app) as r:
+            res_app = json.loads(r.read())
+            assert res_app["ok"] is True and res_app["dcim_private_untouched"] is True
+        assert (fake_sd / "ZPLOOK" / "OLD.zplook").read_bytes() == b"v1-data"
+        assert (fake_sd / "DCIM" / "100MSDCF" / "DSC00001.JPG").read_bytes() == b"keep-me"
+
+        # Path traversal on sd-restore MUST return 400
+        req_bad = urllib.request.Request(
+            f"{base}/api/personal/sd-restore",
+            data=json.dumps(
+                {"sd_root": str(fake_sd), "backup_name": "../escape", "dry_run": False}
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_bad:
+            urllib.request.urlopen(req_bad)
+        assert exc_bad.value.code == 400
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    # 3. Auto port fallback when requested port is occupied by another socket
+    blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    blocker.bind(("127.0.0.1", 0))
+    blocker.listen(1)
+    occupied_port = blocker.getsockname()[1]
+    fallback_srv = None
+    try:
+        assert probe_existing_studio("127.0.0.1", occupied_port, timeout=0.2) is False
+        fallback_srv, bound_port = create_studio_server(
+            "127.0.0.1", occupied_port, max_port_attempts=5
+        )
+        assert bound_port != occupied_port
+        assert occupied_port < bound_port < occupied_port + 5
+    finally:
+        if fallback_srv is not None:
+            fallback_srv.server_close()
+        blocker.close()

@@ -1,4 +1,4 @@
-"""ZVE10-CreatorOS v4.0: All-in-One Foolproof Personal Creator Suite for Sony ZV-E10 / ZV-E10 II."""
+"""ZVE10-CreatorOS v4.1: All-in-One Foolproof Personal Creator Suite for Sony ZV-E10 / ZV-E10 II."""
 
 from .easy_assistant import (
     EASY_GOALS,
@@ -207,4 +207,4 @@ __all__ = [
     "verify_zplook_bundle",
     "verify_zppose_bundle",
 ]
-__version__ = "4.0.0"
+__version__ = "4.1.0"

@@ -1,10 +1,10 @@
 @echo off
 chcp 65001 >nul
 setlocal
-title ZVE10-CreatorOS v4.0 - Foolproof All-in-One Personal Studio
+title ZVE10-CreatorOS v4.1 - Foolproof All-in-One Personal Studio
 cd /d "%~dp0"
 echo ========================================================================
-echo   ZVE10-CreatorOS v4.0 (All-in-One Foolproof Personal Edition)
+echo   ZVE10-CreatorOS v4.1 (All-in-One Foolproof Personal Edition)
 echo   Zero-Brick · Read-Only SD · Sony ZV-E10 / ZV-E10 II Compatible
 echo   Opening browser automatically at http://127.0.0.1:8765 ...
 echo ========================================================================

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zve10-creator-os"
-version = "4.0.0"
+version = "4.1.0"
 description = "All-in-One Foolproof Personal Creator Suite & Safe Computational Studio for Sony ZV-E10 & ZV-E10 II (Zero-Brick, Read-Only SD, HDR/MFNR/Focus/Double-Exp/Timelapse/EXIF/Button-Map/Guardian/Mobile)."
 readme = "README.md"
 license = { text = "Apache-2.0" }

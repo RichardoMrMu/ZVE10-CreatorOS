@@ -19,8 +19,9 @@ import mimetypes
 import tempfile
 import threading
 import time
+import urllib.request
 import webbrowser
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -605,9 +606,9 @@ def build_studio_html() -> str:
 <body>
 <div class="topbar">
   <div class="brand">
-    <span class="brand-pill">v4.0 全能自用版</span>
+    <span class="brand-pill">v4.1 稳定自用版</span>
     <div>
-      <h1>索尼 ZV-E10 傻瓜创作助手 <span style="font-size:12px;color:var(--muted);font-weight:500;">(ZVE10-CreatorOS v4.0 · 零刷机 · 一代/二代全兼容)</span></h1>
+      <h1>索尼 ZV-E10 傻瓜创作助手 <span style="font-size:12px;color:var(--muted);font-weight:500;">(ZVE10-CreatorOS v4.1 · 零刷机 · 一代/二代全兼容)</span></h1>
       <div class="muted" id="subTitle">全部功能一站傻瓜集成 · 装卡/导卡/验真/体检/连拍/MFNR/景深/HDR/双曝/延时去闪烁/EXIF边框/按键映射/健康守护/手机直连</div>
     </div>
   </div>
@@ -737,6 +738,9 @@ def build_studio_html() -> str:
           <button class="sec" onclick="runRoadmapBurst('hdr')">🌅 包围曝光 HDR</button>
         </div>
         <div id="burstMetaMsg" class="muted" style="margin-bottom:8px;">点击任一按钮即可实时生成结果（不改任何原片）。</div>
+        <div class="row-left" style="margin-bottom:8px;">
+          <button class="sec" id="burstDownloadBtn" style="display:none;" onclick="downloadDataUrl('burstPreviewImg', curBurstFilename)">⬇ 一键保存成品图</button>
+        </div>
         <img id="burstPreviewImg" class="preview" style="display:none;" alt="Safe Roadmap Multi-Frame Output" />
       </div>
 
@@ -767,6 +771,7 @@ def build_studio_html() -> str:
         <div class="row-left" style="margin-bottom:8px;">
           <label class="muted">底图A <input type="file" id="deFileA" accept="image/*" style="max-width:170px;" /></label>
           <label class="muted">叠图B <input type="file" id="deFileB" accept="image/*" style="max-width:170px;" /></label>
+          <button class="sec" id="deDownloadBtn" style="display:none;" onclick="downloadDataUrl('dePreviewImg', 'ZVE10_double_exposure.png')">⬇ 保存双曝成品</button>
         </div>
         <img id="dePreviewImg" class="preview" style="display:none;" alt="Double Exposure Output" />
       </div>
@@ -776,7 +781,10 @@ def build_studio_html() -> str:
       <div class="card">
         <div class="row" style="margin-bottom:8px;">
           <strong>📊 实时直方图 + 电子水平仪同屏 HUD 监看</strong>
-          <button class="sec" onclick="runDualHudPreview()">生成同屏 HUD 预览</button>
+          <div class="row-left">
+            <button class="sec" onclick="runDualHudPreview()">生成同屏 HUD 预览</button>
+            <button class="sec" id="dualHudDownloadBtn" style="display:none;" onclick="downloadDataUrl('dualHudImg', 'ZVE10_dual_hud.png')">⬇ 保存</button>
+          </div>
         </div>
         <div id="dualHudMeta" class="muted" style="margin-bottom:8px;">打破机内 DISP 二选一限制，左下 32 柱亮度直方图 + 右下电子水平倾角同屏显示。</div>
         <img id="dualHudImg" class="preview" style="display:none;" alt="Dual HUD Preview" />
@@ -816,6 +824,9 @@ def build_studio_html() -> str:
           <button onclick="runTimelapseDemo()">🎬 去闪烁合成试跑</button>
         </div>
         <div id="tlOutMsg" class="muted" style="margin-bottom:8px;">算好间隔秒数与张数直接填进 ZV-E10「间隔拍摄功能」；拍完选连拍序列即可自动去闪烁出动图。</div>
+        <div class="row-left" style="margin-bottom:8px;">
+          <button class="sec" id="tlDownloadBtn" style="display:none;" onclick="downloadDataUrl('tlPreviewImg', 'ZVE10_timelapse_deflicker.gif')">⬇ 保存去闪烁延时 GIF</button>
+        </div>
         <img id="tlPreviewImg" class="preview" style="display:none;" alt="Deflickered Timelapse Output" />
       </div>
 
@@ -834,6 +845,9 @@ def build_studio_html() -> str:
           <button onclick="runExifFrame()">✨ 一键加框</button>
         </div>
         <div id="exifOutMsg" class="muted" style="margin-bottom:8px;">自动读取机身、光圈、快门、ISO、焦段并无损生成分享成品图（使用上方已选样片或你上传的照片）。</div>
+        <div class="row-left" style="margin-bottom:8px;">
+          <button class="sec" id="exifDownloadBtn" style="display:none;" onclick="downloadDataUrl('exifPreviewImg', 'ZVE10_exif_frame.png')">⬇ 一键保存 EXIF 边框图</button>
+        </div>
         <img id="exifPreviewImg" class="preview" style="display:none;" alt="EXIF Gallery Frame Output" />
       </div>
     </div>
@@ -850,22 +864,31 @@ def build_studio_html() -> str:
         </div>
         <div class="muted" style="margin-bottom:8px;">把 C1、垃圾桶键、Fn 6 格和 MR1/MR2/MR3 一次配好，以后出门完全不用再翻索尼多层菜单。</div>
         <div style="background:#0a101c; border:1px solid var(--border); border-radius:10px; padding:10px; font-size:13px; line-height:1.7;">
-          <strong>✅ 出门开拍前 60 秒防呆清单（勾完安心出门）：</strong><br/>
-          <label><input type="checkbox" class="pf-chk" /> 电池满电 + 备电/充电宝</label> &nbsp;
-          <label><input type="checkbox" class="pf-chk" /> SD 卡已插牢且空间够用</label> &nbsp;
-          <label><input type="checkbox" class="pf-chk" /> 180° 快门（30p→1/60s）</label><br/>
-          <label><input type="checkbox" class="pf-chk" /> 人眼自动对焦开启 + 防风毛衣扣稳</label> &nbsp;
-          <label><input type="checkbox" class="pf-chk" /> 斑马纹 95+ 开启防高光炸白</label>
+          <div class="row" style="margin-bottom:4px;">
+            <strong>✅ 出门开拍前 60 秒防呆清单（自动记住勾选）：</strong>
+            <button class="sec" style="padding:3px 9px; font-size:11px;" onclick="resetPreShootChecklist()">↺ 重置勾选</button>
+          </div>
+          <label><input type="checkbox" class="pf-chk" data-key="bat" onchange="savePreShootChecklist()" /> 电池满电 + 备电/充电宝</label> &nbsp;
+          <label><input type="checkbox" class="pf-chk" data-key="sd" onchange="savePreShootChecklist()" /> SD 卡已插牢且空间够用</label> &nbsp;
+          <label><input type="checkbox" class="pf-chk" data-key="shutter" onchange="savePreShootChecklist()" /> 180° 快门（30p→1/60s）</label><br/>
+          <label><input type="checkbox" class="pf-chk" data-key="af" onchange="savePreShootChecklist()" /> 人眼自动对焦开启 + 防风毛衣扣稳</label> &nbsp;
+          <label><input type="checkbox" class="pf-chk" data-key="zebra" onchange="savePreShootChecklist()" /> 斑马纹 95+ 开启防高光炸白</label>
         </div>
       </div>
 
       <div class="card">
         <div class="row" style="margin-bottom:8px;">
-          <strong>🛡️ SD 卡健康守护 · 剩余 4K 时长 · 4K M01.XML 剪辑索引</strong>
+          <strong>🛡️ SD 卡健康守护 · 剩余 4K 时长 · 安全回滚 · 4K 剪辑索引</strong>
         </div>
         <div class="row-left" style="margin-bottom:8px;">
           <button onclick="runSdGuardian()">🩺 体检 SD 卡 &amp; 算剩余 4K 分钟</button>
           <button class="sec" onclick="runClipAudit()">🎬 扫描 4K 陀螺仪剪辑索引</button>
+          <button class="sec" id="clipCsvDownloadBtn" style="display:none;" onclick="downloadClipAuditCsv()">⬇ 导出剪辑索引 CSV</button>
+        </div>
+        <div id="sdRollbackBar" class="row-left" style="display:none; margin-bottom:8px; background:#0a101c; border:1px solid var(--border); border-radius:10px; padding:8px;">
+          <select id="sdBackupSel" style="flex:1; min-width:170px;"></select>
+          <button class="sec" onclick="runSdRestore(true)">👀 预演回滚</button>
+          <button onclick="runSdRestore(false)">♻️ 一键恢复旧配置</button>
         </div>
         <div id="guardianOutMsg" class="result-msg" style="margin-top:6px;"></div>
       </div>
@@ -1140,8 +1163,47 @@ const SCENES = {scenes_json};
 let curGoalIdx = 0;
 let curEasySample = 'portrait';
 let curEasyPhotoB64 = null;
+let curBurstFilename = 'ZVE10_burst_result.png';
+let curClipAuditCsv = '';
 let fsTimer = null;
 let fsY = 180;
+
+const LS_PREFIX = 'zve10_creator_v4_';
+function lsGet(k, fallback = '') {{
+  try {{ const v = localStorage.getItem(LS_PREFIX + k); return v !== null ? v : fallback; }}
+  catch (e) {{ return fallback; }}
+}}
+function lsSet(k, v) {{
+  try {{ localStorage.setItem(LS_PREFIX + k, String(v)); }} catch (e) {{}}
+}}
+function downloadDataUrl(imgId, filename) {{
+  const el = document.getElementById(imgId);
+  if (!el || !el.src) return;
+  const a = document.createElement('a');
+  a.href = el.src;
+  a.download = filename;
+  a.click();
+}}
+function savePreShootChecklist() {{
+  const state = {{}};
+  document.querySelectorAll('.pf-chk').forEach(cb => {{
+    state[cb.dataset.key || cb.id] = cb.checked;
+  }});
+  lsSet('checklist', JSON.stringify(state));
+}}
+function loadPreShootChecklist() {{
+  try {{
+    const state = JSON.parse(lsGet('checklist', '{{}}'));
+    document.querySelectorAll('.pf-chk').forEach(cb => {{
+      const key = cb.dataset.key || cb.id;
+      if (key in state) cb.checked = !!state[key];
+    }});
+  }} catch (e) {{}}
+}}
+function resetPreShootChecklist() {{
+  document.querySelectorAll('.pf-chk').forEach(cb => {{ cb.checked = false; }});
+  savePreShootChecklist();
+}}
 
 let curLang = 'zh';
 let curSample = 'portrait';
@@ -1168,6 +1230,7 @@ function switchMode(mode) {{
 /* =================== EASY MODE FUNCTIONS =================== */
 function selectGoal(idx) {{
   curGoalIdx = idx;
+  lsSet('goal_idx', idx);
   const g = GOALS[idx];
   document.getElementById('easyGoalGrid').innerHTML = GOALS.map((item, i) => `
     <div class="goal-card ${{i===idx?'selected':''}}" onclick="selectGoal(${{i}})">
@@ -1189,7 +1252,9 @@ function fillGoalScript() {{
 }}
 
 function updateEasyDuration() {{
-  const txt = document.getElementById('easyScript').value.trim();
+  const raw = document.getElementById('easyScript').value;
+  lsSet('easy_script', raw);
+  const txt = raw.trim();
   const units = txt.replace(/\\s+/g, '').length;
   const sec = Math.max(0, Math.round(units / 3.5));
   document.getElementById('easyDurTag').textContent = units ? `预计口播约 ${{sec}} 秒` : '已留空（跳过提词）';
@@ -1375,6 +1440,7 @@ async function downloadSingleLook(lookId, fmt) {{
 async function runMediaOrganize(dryRun) {{
   const sd_root = document.getElementById('orgSdDrive').value.trim();
   const dest_root = document.getElementById('orgDestDir').value.trim();
+  if (dest_root) lsSet('org_dest_dir', dest_root);
   const box = document.getElementById('orgOutMsg');
   box.classList.add('show');
   if (!sd_root) {{
@@ -1459,17 +1525,23 @@ async function runRoadmapBurst(op) {{
   if (op === 'cull') {{
     metaEl.innerHTML = `🏆 <strong>${{d.report.summary_zh}}</strong>`;
     imgEl.src = 'data:image/png;base64,' + d.sheet_png_b64;
+    curBurstFilename = 'ZVE10_burst_cull_sheet.png';
   }} else if (op === 'mfnr') {{
     metaEl.innerHTML = `🌙 <strong>MFNR 多帧降噪完成！</strong>融合 ${{d.meta.frames_stacked}} 帧，高频噪点方差由 ${{d.meta.single_frame_noise_var}} 降至 ${{d.meta.stacked_noise_var}}（降噪 <strong>${{d.meta.noise_reduction_pct}}%</strong>）。`;
     imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
+    curBurstFilename = 'ZVE10_mfnr_denoise.png';
   }} else if (op === 'hdr') {{
     metaEl.innerHTML = `🌅 <strong>包围曝光 HDR 融合完成！</strong>融合 ${{d.meta.frames_fused}} 档曝光，高光溢出由 ${{d.meta.before_highlight_clip_pct}}% → ${{d.meta.after_highlight_clip_pct}}%，暗部死黑由 ${{d.meta.before_shadow_crush_pct}}% → ${{d.meta.after_shadow_crush_pct}}%。`;
     imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
+    curBurstFilename = 'ZVE10_hdr_fusion.png';
   }} else {{
     metaEl.innerHTML = `🔬 <strong>景深合成完成！</strong>融合 ${{d.meta.frames_fused}} 个焦点平面（各帧贡献占比：${{d.meta.frame_contributions_pct.join('% / ')}}%）。`;
     imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
+    curBurstFilename = 'ZVE10_focus_stack.png';
   }}
   imgEl.style.display = 'block';
+  const dlBtn = document.getElementById('burstDownloadBtn');
+  if (dlBtn) dlBtn.style.display = 'inline-block';
 }}
 
 async function runTimelapsePlan() {{
@@ -1503,6 +1575,8 @@ async function runTimelapseDemo() {{
     msg.innerHTML = `🎬 <strong>延时去闪烁合成完成！</strong>共 ${{d.meta.frame_count}} 帧，亮度闪烁抖动由 ${{d.meta.flicker_before}} 降至 ${{d.meta.flicker_after}}（平顺提升 <strong>${{d.meta.flicker_reduction_pct}}%</strong>）。`;
     imgEl.src = 'data:image/gif;base64,' + d.gif_b64;
     imgEl.style.display = 'block';
+    const dlBtn = document.getElementById('tlDownloadBtn');
+    if (dlBtn) dlBtn.style.display = 'inline-block';
   }}
 }}
 
@@ -1518,10 +1592,12 @@ async function runExifFrame() {{
   }});
   const d = await r.json();
   if (d.ok) {{
-    document.getElementById('exifOutMsg').innerHTML = `🖼️ <strong>已生成 EXIF 边框成品图！</strong> 参数：<code>${{d.exif.model}} · ${{d.exif.shot_line}}</code>（右键图片即可另存）`;
+    document.getElementById('exifOutMsg').innerHTML = `🖼️ <strong>已生成 EXIF 边框成品图！</strong> 参数：<code>${{d.exif.model}} · ${{d.exif.shot_line}}</code>`;
     const imgEl = document.getElementById('exifPreviewImg');
     imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
     imgEl.style.display = 'block';
+    const dlBtn = document.getElementById('exifDownloadBtn');
+    if (dlBtn) dlBtn.style.display = 'inline-block';
   }}
 }}
 
@@ -1552,7 +1628,44 @@ async function runSdGuardian() {{
   }}
   const rem = d.remaining_minutes;
   const warnTxt = (d.warnings_zh || []).length ? '<br/>⚠️ ' + d.warnings_zh.join('<br/>⚠️ ') : '';
-  box.innerHTML = `🩺 <strong>${{d.verdict_zh}}</strong><br/>可用空间：${{d.free_gb}} GB / ${{d.total_gb}} GB · 预计可录：4K 100M 约 <strong>${{rem['4k_100mbps']}} 分钟</strong> / 1080p 约 <strong>${{rem['1080p_50mbps']}} 分钟</strong><br/>历史安全备份点：${{(d.backup_snapshots||[]).length}} 个 · 0字节坏文件：${{(d.zero_byte_files||[]).length}} 个${{warnTxt}}`;
+  const snaps = d.backup_snapshots || [];
+  box.innerHTML = `🩺 <strong>${{d.verdict_zh}}</strong><br/>可用空间：${{d.free_gb}} GB / ${{d.total_gb}} GB · 预计可录：4K 100M 约 <strong>${{rem['4k_100mbps']}} 分钟</strong> / 1080p 约 <strong>${{rem['1080p_50mbps']}} 分钟</strong><br/>历史安全备份点：${{snaps.length}} 个 · 0字节坏文件：${{(d.zero_byte_files||[]).length}} 个${{warnTxt}}`;
+  const rbBar = document.getElementById('sdRollbackBar');
+  const sel = document.getElementById('sdBackupSel');
+  if (rbBar && sel) {{
+    if (snaps.length > 0) {{
+      sel.innerHTML = snaps.map(s => `<option value="${{s.backup_name}}">${{s.backup_name}} (${{s.file_count}} 文件 · ${{s.size_kb}} KB)</option>`).join('');
+      rbBar.style.display = 'flex';
+    }} else {{
+      rbBar.style.display = 'none';
+    }}
+  }}
+}}
+
+async function runSdRestore(dryRun) {{
+  const sd_root = document.getElementById('orgSdDrive').value.trim() || document.getElementById('easySdDrive').value.trim();
+  const sel = document.getElementById('sdBackupSel');
+  const backup_name = sel ? sel.value : '';
+  const box = document.getElementById('guardianOutMsg');
+  box.classList.add('show');
+  if (!sd_root || !backup_name) {{
+    box.innerHTML = '💡 请先点击「体检 SD 卡」加载历史安全备份点。';
+    return;
+  }}
+  const r = await fetch('/api/personal/sd-restore', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{sd_root, backup_name, dry_run: dryRun}})
+  }});
+  const d = await r.json();
+  if (!d.ok) {{
+    box.innerHTML = `⚠️ 回滚失败：${{d.error}}`;
+    return;
+  }}
+  if (dryRun) {{
+    box.innerHTML = `👀 <strong>回滚预演成功（未改动任何文件）：</strong>备份点 <code>${{d.backup_name}}</code> 将恢复 <strong>${{d.planned_count}}</strong> 个配置文件。<br/>🛡️ 严格隔离：DCIM / PRIVATE 照片视频原片零触碰。`;
+  }} else {{
+    box.innerHTML = `♻️ <strong>已安全回滚至 <code>${{d.backup_name}}</code>！</strong>共恢复 <strong>${{d.restored_count}}</strong> 个配置文件。<br/>🛡️ 严格隔离：DCIM / PRIVATE 照片视频原片毫发无损。`;
+  }}
 }}
 
 async function runClipAudit() {{
@@ -1572,7 +1685,19 @@ async function runClipAudit() {{
     box.innerHTML = `⚠️ 扫描失败：${{d.error}}`;
     return;
   }}
+  curClipAuditCsv = d.csv_index || '';
+  const csvBtn = document.getElementById('clipCsvDownloadBtn');
+  if (csvBtn) csvBtn.style.display = curClipAuditCsv ? 'inline-block' : 'none';
   box.innerHTML = `🎬 <strong>扫描完成！</strong>共找到 <strong>${{d.clip_count}}</strong> 条视频（总计 ${{d.total_mb}} MB），其中 <strong>${{d.gyro_xml_ready_count}}</strong> 条已匹配 <code>M01.XML</code> 陀螺仪/Gamma 旁挂元数据（严格只读，未改动任何原片）。`;
+}}
+
+function downloadClipAuditCsv() {{
+  if (!curClipAuditCsv) return;
+  const blob = new Blob(['\\uFEFF' + curClipAuditCsv], {{type: 'text/csv;charset=utf-8'}});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'ZVE10_4K_clip_audit.csv';
+  a.click();
 }}
 
 async function runDoubleExposure() {{
@@ -1593,6 +1718,8 @@ async function runDoubleExposure() {{
     const imgEl = document.getElementById('dePreviewImg');
     imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
     imgEl.style.display = 'block';
+    const dlBtn = document.getElementById('deDownloadBtn');
+    if (dlBtn) dlBtn.style.display = 'inline-block';
   }}
 }}
 
@@ -1608,6 +1735,8 @@ async function runDualHudPreview() {{
     const imgEl = document.getElementById('dualHudImg');
     imgEl.src = 'data:image/png;base64,' + d.preview_png_b64;
     imgEl.style.display = 'block';
+    const dlBtn = document.getElementById('dualHudDownloadBtn');
+    if (dlBtn) dlBtn.style.display = 'inline-block';
   }}
 }}
 
@@ -1946,7 +2075,16 @@ function arrayBufToB64(buf) {{
 }}
 
 window.addEventListener('DOMContentLoaded', () => {{
-  selectGoal(0);
+  const savedScript = lsGet('easy_script', '');
+  if (savedScript) {{
+    document.getElementById('easyScript').value = savedScript;
+    updateEasyDuration();
+  }}
+  const savedDest = lsGet('org_dest_dir', '');
+  if (savedDest) document.getElementById('orgDestDir').value = savedDest;
+  loadPreShootChecklist();
+  const savedGoal = parseInt(lsGet('goal_idx', '0'), 10);
+  selectGoal(Number.isFinite(savedGoal) && savedGoal >= 0 && savedGoal < GOALS.length ? savedGoal : 0);
   refreshEasyStatus();
   loadMobileInfo();
   runPhotoDoctor('portrait');
@@ -1976,6 +2114,23 @@ window.addEventListener('DOMContentLoaded', () => {{
 """
 
 
+_MAX_JSON_BODY_BYTES = 64 * 1024 * 1024  # 64 MiB safety cap for multi-frame uploads
+
+
+class _PayloadError(Exception):
+    def __init__(self, status_code: int, message: str) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.message = message
+
+
+class CreatorStudioServer(ThreadingHTTPServer):
+    """Multi-threaded local studio server so PC UI and /mobile never block each other."""
+
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 class StudioHandler(BaseHTTPRequestHandler):
     def _send(
         self, code: int, body: bytes, ctype: str, extra_headers: dict[str, str] | None = None
@@ -1994,9 +2149,23 @@ class StudioHandler(BaseHTTPRequestHandler):
         self._send(code, data, "application/json; charset=utf-8")
 
     def _read_json(self) -> dict[str, Any]:
-        length = int(self.headers.get("Content-Length", "0"))
+        raw_len = self.headers.get("Content-Length", "0")
+        try:
+            length = int(raw_len)
+        except ValueError as exc:
+            raise _PayloadError(400, f"invalid_content_length: {raw_len}") from exc
+        if length < 0:
+            raise _PayloadError(400, "invalid_content_length: negative")
+        if length > _MAX_JSON_BODY_BYTES:
+            raise _PayloadError(413, "payload_too_large")
         raw = self.rfile.read(length) if length > 0 else b"{}"
-        return json.loads(raw.decode("utf-8"))
+        try:
+            parsed = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise _PayloadError(400, f"invalid_json: {exc}") from exc
+        if not isinstance(parsed, dict):
+            raise _PayloadError(400, "invalid_json: expected JSON object")
+        return parsed
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -2147,7 +2316,11 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
-        payload = self._read_json()
+        try:
+            payload = self._read_json()
+        except _PayloadError as exc:
+            self._send_json(exc.status_code, {"ok": False, "error": exc.message})
+            return
 
         # ---------------- EASY MODE ENDPOINTS ----------------
         if path == "/api/easy/photo-doctor":
@@ -2761,11 +2934,56 @@ class StudioHandler(BaseHTTPRequestHandler):
         return
 
 
+def probe_existing_studio(host: str, port: int, timeout: float = 0.6) -> bool:
+    """Return True if a live ZVE10-CreatorOS server is already listening on host:port."""
+    probe_host = "127.0.0.1" if host in ("0.0.0.0", "", "::") else host
+    url = f"http://{probe_host}:{port}/api/easy/status"
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
+            if resp.status != 200:
+                return False
+            data = json.loads(resp.read().decode("utf-8"))
+            return isinstance(data, dict) and "level" in data and "badge" in data
+    except Exception:
+        return False
+
+
+def create_studio_server(
+    host: str = "127.0.0.1", port: int = 8765, *, max_port_attempts: int = 10
+) -> tuple[CreatorStudioServer, int]:
+    """Bind CreatorStudioServer on port, or auto-fallback across port+1..port+N if occupied."""
+    if port == 0:
+        srv = CreatorStudioServer((host, 0), StudioHandler)
+        return srv, int(srv.server_address[1])
+    last_exc: OSError | None = None
+    for offset in range(max(1, max_port_attempts)):
+        candidate = port + offset
+        try:
+            srv = CreatorStudioServer((host, candidate), StudioHandler)
+            return srv, int(srv.server_address[1])
+        except OSError as exc:
+            last_exc = exc
+    raise OSError(
+        f"Unable to bind ZVE10-CreatorOS on {host}:{port}..{port + max(1, max_port_attempts) - 1}"
+    ) from last_exc
+
+
 def serve_studio(host: str = "127.0.0.1", port: int = 8765, *, open_browser: bool = False) -> None:
-    srv = HTTPServer((host, port), StudioHandler)
-    url = f"http://{host}:{port}"
-    lan_url = f"http://{get_local_lan_ip()}:{port}/mobile"
-    print(f"ZVE10-CreatorOS v4.0 终极全能傻瓜自用版运行中: {url} (按 Ctrl+C 停止)")
+    if port > 0 and probe_existing_studio(host, port):
+        url_host = "127.0.0.1" if host in ("0.0.0.0", "", "::") else host
+        url = f"http://{url_host}:{port}"
+        print(f"ZVE10-CreatorOS 已在后台运行: {url}（直接复用现有实例，避免端口冲突）")
+        if open_browser:
+            webbrowser.open(url)
+        return
+
+    srv, actual_port = create_studio_server(host, port)
+    url_host = "127.0.0.1" if host in ("0.0.0.0", "", "::") else host
+    url = f"http://{url_host}:{actual_port}"
+    lan_url = f"http://{get_local_lan_ip()}:{actual_port}/mobile"
+    if port > 0 and actual_port != port:
+        print(f"提示: 端口 {port} 已被其他程序占用，已自动切换至空闲端口 {actual_port}。")
+    print(f"ZVE10-CreatorOS v4.1 稳定自用版运行中: {url} (按 Ctrl+C 停止)")
     print(f"手机免装直连相册 (同 Wi-Fi 打开): {lan_url}")
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
