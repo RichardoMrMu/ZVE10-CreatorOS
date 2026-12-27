@@ -130,6 +130,25 @@ void creator_apply_scene_preset(
     creator_safezone_mode_t *out_safezone
 );
 
+/* --- 4. Super-Burst & Thermal/Read-Only Safety Guard (overlay_burst_safety.c) --- */
+#define CREATOR_BURST_MAX_SAFE_FRAMES 32u
+
+typedef struct {
+    uint16_t frames_captured;
+    uint16_t max_safe_frames;
+    int16_t temp_deci_c;           /* Sensor/board temp in 0.1 C (e.g. 425 = 42.5 C) */
+    int16_t thermal_cutoff_deci_c; /* Safe auto-stop threshold */
+    bool readonly_lock;            /* Enforces non-destructive read-only safety */
+    bool active;
+    bool thermal_throttled;
+    bool buffer_full;
+} creator_burst_guard_t;
+
+void creator_burst_guard_init(creator_burst_guard_t *g);
+bool creator_burst_guard_can_capture(const creator_burst_guard_t *g);
+bool creator_burst_guard_record_frame(creator_burst_guard_t *g, int16_t temp_deci_c);
+creator_rect_t creator_burst_guard_get_badge_rect(bool rot180);
+
 #ifdef __cplusplus
 }
 #endif

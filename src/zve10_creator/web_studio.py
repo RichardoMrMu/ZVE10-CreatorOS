@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import html
 import json
+import mimetypes
 import tempfile
 import threading
 import time
@@ -65,6 +66,20 @@ from .prompter import (
     export_prompter_txt,
     slice_script,
 )
+from .safe_roadmap import (
+    DOUBLE_EXPOSURE_ASPECTS,
+    DOUBLE_EXPOSURE_MODES,
+    compose_double_exposure,
+    cull_super_burst,
+    get_local_lan_ip,
+    list_mobile_album_items,
+    render_burst_cull_sheet_png,
+    render_dual_hud_preview_png,
+    safe_resolve_album_file,
+    stack_focus_bracket,
+    stack_mfnr_denoise,
+    verify_sd_backup_integrity,
+)
 from .safezone import (
     ASPECT_PRESETS,
     build_creator_safezone_zppose,
@@ -76,9 +91,11 @@ from .simulator import render_lcd_simulation
 from .usb_guard import detect_connected_zve10
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageEnhance, ImageFilter
 except ImportError:  # pragma: no cover
     Image = None  # type: ignore[assignment]
+    ImageEnhance = None  # type: ignore[assignment]
+    ImageFilter = None  # type: ignore[assignment]
 
 _SAMPLE_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <NonRealTimeMeta xmlns="urn:schemas-professionalDisc:nonRealTimeMeta:ver.2.00">
@@ -210,6 +227,175 @@ def _build_easy_status() -> dict[str, Any]:
     }
 
 
+def _resolve_mobile_album_root(custom_root: str | None = None) -> Path:
+    """Resolve the read-only album root for /mobile (SD card -> Desktop backup -> samples)."""
+    if custom_root:
+        p = Path(custom_root).expanduser()
+        if p.exists() and p.is_dir():
+            return p.resolve()
+    cards = detect_sony_sd_cards()
+    if cards:
+        p = Path(cards[0].mount_path)
+        if p.exists() and p.is_dir():
+            return p.resolve()
+    desk = Path.home() / "Desktop" / "ZVE10_素材整理"
+    if desk.exists() and desk.is_dir():
+        return desk.resolve()
+    return _samples_dir().resolve()
+
+
+def _build_demo_burst_frames(sample_key: str, *, mode: str = "cull") -> list[Any]:
+    """Generate deterministic multi-frame demo sequences when user tests without uploading."""
+    base = _load_sample_image(sample_key)
+    if base.width > 420:
+        scale = 420 / base.width
+        base = base.resize((420, max(120, int(round(base.height * scale)))))
+
+    if mode == "mfnr":
+        # 4 synthetic high-ISO noisy frames with zero-mean alternating grain
+        raw = base.tobytes()
+        out_frames: list[Any] = []
+        for idx in range(4):
+            buf = bytearray(len(raw))
+            for i, val in enumerate(raw):
+                # Deterministic pseudo-noise cancelling across frames 0..3
+                delta = (((i * 37 + idx * 97) % 31) - 15) * (1 if (idx % 2 == 0) else -1)
+                nv = val + delta
+                buf[i] = 0 if nv < 0 else (255 if nv > 255 else nv)
+            out_frames.append(Image.frombytes("RGB", base.size, bytes(buf)))
+        return out_frames
+
+    if mode == "focus":
+        # Left-sharp vs right-sharp bracketed frames for verifiable fusion
+        blurred = base.filter(ImageFilter.GaussianBlur(radius=3.5))
+        w, h = base.size
+        mid = w // 2
+        f_left = blurred.copy()
+        f_left.paste(base.crop((0, 0, mid, h)), (0, 0))
+        f_right = blurred.copy()
+        f_right.paste(base.crop((mid, 0, w, h)), (mid, 0))
+        return [f_left, f_right]
+
+    # Default mode == "cull": Frame #3 is sharp hero; others blurred/overexposed
+    soft1 = base.filter(ImageFilter.GaussianBlur(radius=1.8))
+    soft2 = base.filter(ImageFilter.GaussianBlur(radius=3.2))
+    bright_soft = ImageEnhance.Brightness(soft1).enhance(1.55)
+    return [soft1, soft2, base, bright_soft]
+
+
+def build_mobile_companion_html(port: int) -> str:
+    """Touch-first zero-install mobile web companion (/mobile) for iOS & Android."""
+    lan_ip = get_local_lan_ip()
+    goals_opts = "".join(
+        f'<option value="{html.escape(g.goal_id)}">{html.escape(g.icon)} {html.escape(g.title_zh)}</option>'
+        for g in EASY_GOALS
+    )
+    return f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>ZVE10 手机直连相册 · CreatorOS v3.0</title>
+<style>
+  :root {{ --bg:#080c14; --card:#111827; --border:#24314a; --accent:#ffaa00; --green:#4ade80; --text:#f8fafc; --muted:#94a3b8; }}
+  * {{ box-sizing:border-box; }}
+  body {{ margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; padding-bottom:44px; }}
+  .hdr {{ position:sticky; top:0; z-index:20; background:rgba(8,12,20,.95); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); padding:14px 16px; }}
+  .hdr h1 {{ margin:0; font-size:18px; display:flex; align-items:center; gap:8px; }}
+  .pill {{ background:#0f291e; color:var(--green); border:1px solid #166534; font-size:11px; padding:3px 8px; border-radius:999px; font-weight:700; }}
+  .wrap {{ padding:14px 16px; max-width:680px; margin:0 auto; }}
+  .card {{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:14px; }}
+  .btn {{ display:inline-flex; align-items:center; justify-content:center; gap:6px; background:var(--accent); color:#111; border:0; border-radius:10px; padding:10px 14px; font-weight:800; font-size:14px; cursor:pointer; text-decoration:none; }}
+  .btn.sec {{ background:#1e293b; color:var(--text); border:1px solid var(--border); }}
+  .btn.green {{ background:#22c55e; color:#052e16; }}
+  .album-grid {{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:10px; }}
+  .item {{ background:#0b101b; border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }}
+  .item img {{ width:100%; aspect-ratio:4/3; object-fit:cover; background:#05080f; }}
+  .item-body {{ padding:8px 10px; display:flex; flex-direction:column; gap:6px; }}
+  .muted {{ color:var(--muted); font-size:12.5px; line-height:1.45; }}
+  select {{ width:100%; background:#0b101b; color:var(--text); border:1px solid var(--border); border-radius:10px; padding:10px; font-size:14px; }}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <h1>📱 ZVE10 手机直连伴侣 <span class="pill">零刷机 · 只读安全</span></h1>
+  <div class="muted" style="margin-top:4px;">同 Wi-Fi 打开 <code>http://{html.escape(lan_ip)}:{port}/mobile</code> · 支持 ZV-E10 一代 / 二代</div>
+</div>
+<div class="wrap">
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <strong>🖼️ 一键原图直存手机相册</strong>
+      <button class="btn sec" style="padding:6px 10px; font-size:12px;" onclick="loadAlbum()">🔄 刷新相册</button>
+    </div>
+    <div class="muted" id="albumRootTxt" style="margin-top:4px;">正在扫描只读相册目录...</div>
+    <div class="album-grid" id="albumGrid"></div>
+  </div>
+
+  <div class="card">
+    <strong>📋 出门随身抄作业卡（长按或点按钮直存相册）</strong>
+    <div style="margin:10px 0;">
+      <select id="mobGoal" onchange="refreshCard()">{goals_opts}</select>
+    </div>
+    <img id="mobCardImg" src="/api/easy/cheatcard.png?goal=talking_head" style="width:100%; border-radius:10px; border:1px solid var(--border);" alt="Cheat Card" />
+    <div style="margin-top:10px; display:flex; gap:8px;">
+      <button class="btn green" style="flex:1;" onclick="shareOrDownload('/api/easy/cheatcard.png?goal='+document.getElementById('mobGoal').value, 'ZVE10_抄作业卡.png')">📥 存到手机相册</button>
+      <a class="btn sec" href="/">🖥️ 返回完整工作台</a>
+    </div>
+  </div>
+</div>
+<script>
+function refreshCard() {{
+  const g = document.getElementById('mobGoal').value;
+  document.getElementById('mobCardImg').src = '/api/easy/cheatcard.png?goal=' + encodeURIComponent(g);
+}}
+async function shareOrDownload(url, filename) {{
+  try {{
+    const resp = await fetch(url);
+    const blob = await resp.blob();
+    const file = new File([blob], filename, {{ type: blob.type || 'application/octet-stream' }});
+    if (navigator.canShare && navigator.canShare({{ files: [file] }})) {{
+      await navigator.share({{ files: [file], title: filename }});
+      return;
+    }}
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+  }} catch (e) {{
+    window.open(url, '_blank');
+  }}
+}}
+async function loadAlbum() {{
+  const r = await fetch('/api/mobile/album');
+  const d = await r.json();
+  document.getElementById('albumRootTxt').textContent = `只读目录：${{d.album_root}}（共 ${{d.items.length}} 项，绝不改动原卡）`;
+  const grid = document.getElementById('albumGrid');
+  if (!d.items.length) {{
+    grid.innerHTML = '<div class="muted" style="grid-column:1/-1; padding:12px 0;">暂未检测到照片/视频，插上 SD 卡或整理素材后点刷新即可。</div>';
+    return;
+  }}
+  grid.innerHTML = d.items.map(it => {{
+    const fileUrl = '/api/mobile/file?path=' + encodeURIComponent(it.rel_path);
+    const mediaHtml = it.kind === 'photo' && ['.jpg','.jpeg','.png'].includes(it.ext)
+      ? `<img src="${{fileUrl}}" loading="lazy" alt="${{it.name}}" />`
+      : `<div style="aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; font-size:28px; background:#0b1322;">${{it.kind==='video'?'🎬':'🎞️'}}</div>`;
+    return `<div class="item">
+      ${{mediaHtml}}
+      <div class="item-body">
+        <div style="font-size:12.5px; font-weight:700; word-break:break-all;">${{it.name}}</div>
+        <div class="muted">${{it.size_mb}} MB</div>
+        <button class="btn" style="padding:7px 10px; font-size:12px;" onclick="shareOrDownload('${{fileUrl}}','${{it.name}}')">⬇ 存相册</button>
+      </div>
+    </div>`;
+  }}).join('');
+}}
+loadAlbum();
+</script>
+</body>
+</html>
+"""
+
+
 def build_studio_html() -> str:
     looks = get_signature_looks()
     look_options = "\n".join(
@@ -248,7 +434,7 @@ def build_studio_html() -> str:
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>ZVE10-CreatorOS v2.0 傻瓜一键助手 · Visual Studio v4</title>
+<title>ZVE10-CreatorOS v3.0 安全增强路线版 · Foolproof Studio</title>
 <style>
   :root {{
     --bg:#090d14; --panel:#111827; --card:#0d1320; --border:#24314a;
@@ -396,10 +582,10 @@ def build_studio_html() -> str:
 <body>
 <div class="topbar">
   <div class="brand">
-    <span class="brand-pill">v2.0 傻瓜一键版</span>
+    <span class="brand-pill">v3.0 安全增强版</span>
     <div>
-      <h1>索尼 ZV-E10 傻瓜创作助手 <span style="font-size:12px;color:var(--muted);font-weight:500;">(ZVE10-CreatorOS Visual Studio v4)</span></h1>
-      <div class="muted" id="subTitle">不懂参数也能直接出大片 · 3步一键装SD卡 · 拍完自动体检选色 · 中文菜单抄作业卡 · 一键安全导卡整理</div>
+      <h1>索尼 ZV-E10 傻瓜创作助手 <span style="font-size:12px;color:var(--muted);font-weight:500;">(ZVE10-CreatorOS v3.0 · 绝不刷机 · 一代/二代通用)</span></h1>
+      <div class="muted" id="subTitle">零风险不刷固件 · 3步一键装SD卡 · 连拍智能挑片/多帧降噪/景深合成/双重曝光 · 直方图+水平仪同屏 · 手机免装直连</div>
     </div>
   </div>
   <div class="row-left">
@@ -421,6 +607,7 @@ def build_studio_html() -> str:
       <div class="muted" id="easyHeadline" style="margin-top:4px;">全程只读检测相机、自动备份 SD 卡旧配置，绝不触碰你拍的照片与视频。</div>
     </div>
     <div class="row-left">
+      <a href="/mobile" target="_blank"><button class="sec">📱 手机免装直连</button></a>
       <button class="sec" onclick="openFsPrompter()">📺 全屏大字提词排练</button>
       <button class="sec" onclick="downloadCheatCard()">📱 存手机抄作业卡</button>
     </div>
@@ -501,8 +688,87 @@ def build_studio_html() -> str:
       <input type="text" id="orgDestDir" placeholder="整理复制到电脑哪个文件夹" style="flex:1; min-width:260px;" />
       <button class="sec" onclick="runMediaOrganize(true)">👀 1. 先扫描卡里有什么</button>
       <button class="big-btn green" style="padding:10px 18px; font-size:14px;" onclick="runMediaOrganize(false)">📥 2. 一键安全复制到电脑</button>
+      <button class="sec" onclick="runBackupVerify()">🛡️ 3. 格式化前 SHA-256 验真</button>
     </div>
     <div class="result-msg" id="orgOutMsg"></div>
+  </div>
+
+  <!-- EASY CARD 5: SAFE ROADMAP WORKSHOP v3.0 (ZERO-BRICK · GEN 1 & ZV-E10 II) -->
+  <div class="easy-section" style="border-color:#2a4563;">
+    <div class="easy-title">
+      <h2>🛡️ 安全增强路线工坊 v3.0（零刷机风险 · ZV-E10 一代 / 二代全通用）</h2>
+      <span class="tag tag-ok">不写相机闪存 · 严格只读原片 · 零保修风险</span>
+    </div>
+    <div class="two-eq">
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <strong>⚡ 超级连拍智能挑片 · 多帧降噪 MFNR · 景深合成</strong>
+          <span class="tag">3 合 1 多帧引擎</span>
+        </div>
+        <p class="muted" style="margin:0 0 10px;">直接选 2–8 张连拍图（或不上传直接用内置实景序列试跑），自动锁出最锐主图、夜景多帧降噪或前后全景深融合。</p>
+        <div class="row-left" style="margin-bottom:10px;">
+          <input type="file" id="burstFilesIn" accept="image/*" multiple style="max-width:210px;" />
+          <button onclick="runRoadmapBurst('cull')">🏆 智能挑最锐主图</button>
+          <button class="sec" onclick="runRoadmapBurst('mfnr')">🌙 多帧降噪 MFNR</button>
+          <button class="sec" onclick="runRoadmapBurst('focus')">🔬 景深合成 Focus</button>
+        </div>
+        <div id="burstMetaMsg" class="muted" style="margin-bottom:8px;">点击任一按钮即可实时生成结果（不改任何原片）。</div>
+        <img id="burstPreviewImg" class="preview" style="display:none;" alt="Safe Roadmap Multi-Frame Output" />
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <strong>🎭 无损双重曝光（7 种混合模式 × 4 种画幅）</strong>
+          <span class="tag">原片零改动</span>
+        </div>
+        <div class="row-left" style="margin-bottom:8px;">
+          <select id="deMode">
+            <option value="screen">滤色 Screen（人像+夜景经典）</option>
+            <option value="lighten">变亮 Lighten</option>
+            <option value="multiply">正片叠底 Multiply</option>
+            <option value="overlay">叠加 Overlay</option>
+            <option value="average">柔和平均 Average</option>
+            <option value="add">相加 Add</option>
+            <option value="soft_light">柔光 Soft Light</option>
+          </select>
+          <select id="deAspect">
+            <option value="3:2">3:2 相机原画幅</option>
+            <option value="16:9">16:9 电影宽屏</option>
+            <option value="4:3">4:3 小红书横版</option>
+            <option value="1:1">1:1 复古方画幅</option>
+          </select>
+          <label class="muted">混合度 <input type="range" id="deAlpha" min="0.2" max="0.9" step="0.05" value="0.55" style="width:90px;" /></label>
+          <button onclick="runDoubleExposure()">✨ 立即合成</button>
+        </div>
+        <div class="row-left" style="margin-bottom:8px;">
+          <label class="muted">底图A <input type="file" id="deFileA" accept="image/*" style="max-width:170px;" /></label>
+          <label class="muted">叠图B <input type="file" id="deFileB" accept="image/*" style="max-width:170px;" /></label>
+        </div>
+        <img id="dePreviewImg" class="preview" style="display:none;" alt="Double Exposure Output" />
+      </div>
+    </div>
+
+    <div class="two-eq" style="margin-top:14px;">
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <strong>📊 实时直方图 + 电子水平仪同屏 HUD 监看</strong>
+          <button class="sec" onclick="runDualHudPreview()">生成同屏 HUD 预览</button>
+        </div>
+        <div id="dualHudMeta" class="muted" style="margin-bottom:8px;">打破机内 DISP 二选一限制，左下 32 柱亮度直方图 + 右下电子水平倾角同屏显示。</div>
+        <img id="dualHudImg" class="preview" style="display:none;" alt="Dual HUD Preview" />
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <strong>📱 手机免装 App 局域网直连相册 (/mobile)</strong>
+          <a href="/mobile" target="_blank"><button>打开手机端页面</button></a>
+        </div>
+        <p class="muted" id="mobileLanInfo" style="margin:0 0 8px;">正在获取局域网地址...</p>
+        <div class="tip-pill" style="margin-top:0;">
+          🛡️ <strong>为什么选择零刷机安全架构？</strong> 全程不进入相机工程模式、不写入机身闪存，规避变砖与失去官方保修风险，同时兼容 <strong>Sony ZV-E10（一代）</strong>与 <strong>ZV-E10 II（二代）</strong>。
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1031,6 +1297,113 @@ async function runMediaOrganize(dryRun) {{
   }}
 }}
 
+async function runBackupVerify() {{
+  const sd_root = document.getElementById('orgSdDrive').value.trim();
+  const dest_root = document.getElementById('orgDestDir').value.trim();
+  const box = document.getElementById('orgOutMsg');
+  box.classList.add('show');
+  if (!sd_root || !dest_root) {{
+    box.innerHTML = '💡 请先填写 SD 卡盘符与电脑备份文件夹，再执行格式化前 SHA-256 逐文件验真。';
+    return;
+  }}
+  box.textContent = '⏳ 正在只读计算 SD 卡与电脑备份的 SHA-256 哈希值（绝不写入原卡）...';
+  const r = await fetch('/api/roadmap/verify-backup', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{sd_root, dest_root}})
+  }});
+  const d = await r.json();
+  if (!d.ok) {{
+    box.innerHTML = `⚠️ 验真失败：${{d.error || '请检查路径'}}`;
+    return;
+  }}
+  const icon = d.safe_to_format ? '✅' : '🛑';
+  box.innerHTML = `${{icon}} <strong>${{d.verdict_zh}}</strong><br/>已校验通过：${{d.verified_ok}} / ${{d.total_sd_files}} · 缺失：${{(d.missing_files||[]).length}} · 不一致：${{(d.mismatched_files||[]).length}}`;
+}}
+
+async function loadMobileInfo() {{
+  try {{
+    const r = await fetch('/api/mobile/info');
+    const d = await r.json();
+    const el = document.getElementById('mobileLanInfo');
+    if (el) {{
+      el.innerHTML = `手机连同一 Wi-Fi，浏览器直接访问：<code>${{d.mobile_url}}</code>（当前只读相册：<code>${{d.album_root}}</code>，点击即原图存相册）。`;
+    }}
+  }} catch (e) {{}}
+}}
+
+async function _readFilesAsB64(inputEl) {{
+  const out = [];
+  if (!inputEl || !inputEl.files) return out;
+  for (const f of Array.from(inputEl.files).slice(0, 8)) {{
+    out.push(arrayBufToB64(await f.arrayBuffer()));
+  }}
+  return out;
+}}
+
+async function runRoadmapBurst(op) {{
+  const metaEl = document.getElementById('burstMetaMsg');
+  const imgEl = document.getElementById('burstPreviewImg');
+  const frames_b64 = await _readFilesAsB64(document.getElementById('burstFilesIn'));
+  metaEl.textContent = '⏳ 正在本地纯只读计算多帧素材...';
+  const ep = op === 'mfnr' ? '/api/roadmap/mfnr' : (op === 'focus' ? '/api/roadmap/focus-stack' : '/api/roadmap/burst-cull');
+  const r = await fetch(ep, {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{sample: curEasySample, frames_b64}})
+  }});
+  const d = await r.json();
+  if (!d.ok) {{
+    metaEl.textContent = '⚠️ 处理失败：' + (d.error || '请至少上传 2 张图片');
+    return;
+  }}
+  if (op === 'cull') {{
+    metaEl.innerHTML = `🏆 <strong>${{d.report.summary_zh}}</strong>`;
+    imgEl.src = 'data:image/png;base64,' + d.sheet_png_b64;
+  }} else if (op === 'mfnr') {{
+    metaEl.innerHTML = `🌙 <strong>MFNR 多帧降噪完成！</strong>融合 ${{d.meta.frames_stacked}} 帧，高频噪点方差由 ${{d.meta.single_frame_noise_var}} 降至 ${{d.meta.stacked_noise_var}}（降噪 <strong>${{d.meta.noise_reduction_pct}}%</strong>）。`;
+    imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
+  }} else {{
+    metaEl.innerHTML = `🔬 <strong>景深合成完成！</strong>融合 ${{d.meta.frames_fused}} 个焦点平面（各帧贡献占比：${{d.meta.frame_contributions_pct.join('% / ')}}%）。`;
+    imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
+  }}
+  imgEl.style.display = 'block';
+}}
+
+async function runDoubleExposure() {{
+  const aArr = await _readFilesAsB64(document.getElementById('deFileA'));
+  const bArr = await _readFilesAsB64(document.getElementById('deFileB'));
+  const r = await fetch('/api/roadmap/double-exposure', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{
+      image_a_b64: aArr[0] || null,
+      image_b_b64: bArr[0] || null,
+      blend_mode: document.getElementById('deMode').value,
+      aspect: document.getElementById('deAspect').value,
+      alpha: parseFloat(document.getElementById('deAlpha').value || '0.55'),
+    }})
+  }});
+  const d = await r.json();
+  if (d.ok && d.result_png_b64) {{
+    const imgEl = document.getElementById('dePreviewImg');
+    imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
+    imgEl.style.display = 'block';
+  }}
+}}
+
+async function runDualHudPreview() {{
+  const r = await fetch('/api/roadmap/dual-hud', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{sample: curEasySample, image_b64: curEasyPhotoB64}})
+  }});
+  const d = await r.json();
+  if (d.ok) {{
+    const h = d.hud;
+    document.getElementById('dualHudMeta').innerHTML = `✅ 水平倾角 <strong>${{h.estimated_roll_deg}}°</strong>（${{h.is_level?'已水平':'略微倾斜'}}） · 平均亮度 ${{h.mean_luma}} · 高光溢出警报：${{h.highlight_clip?'⚠️ 是':'✅ 否'}}`;
+    const imgEl = document.getElementById('dualHudImg');
+    imgEl.src = 'data:image/png;base64,' + d.preview_png_b64;
+    imgEl.style.display = 'block';
+  }}
+}}
+
 /* Fullscreen Teleprompter Modal */
 function openFsPrompter() {{
   const txt = document.getElementById('easyScript').value.trim() || GOALS[curGoalIdx].sample_script_zh;
@@ -1368,6 +1741,7 @@ function arrayBufToB64(buf) {{
 window.addEventListener('DOMContentLoaded', () => {{
   selectGoal(0);
   refreshEasyStatus();
+  loadMobileInfo();
   runPhotoDoctor('portrait');
   renderScenes(0);
   setSplit(55);
@@ -1423,6 +1797,62 @@ class StudioHandler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
         if path == "/":
             self._send(200, build_studio_html().encode("utf-8"), "text/html; charset=utf-8")
+            return
+        if path == "/mobile":
+            port = int(self.server.server_address[1])
+            self._send(
+                200,
+                build_mobile_companion_html(port).encode("utf-8"),
+                "text/html; charset=utf-8",
+            )
+            return
+        if path == "/api/mobile/info":
+            port = int(self.server.server_address[1])
+            lan_ip = get_local_lan_ip()
+            custom_root = (qs.get("root") or [None])[0]
+            album_root = _resolve_mobile_album_root(custom_root)
+            self._send_json(
+                200,
+                {
+                    "lan_ip": lan_ip,
+                    "port": port,
+                    "mobile_url": f"http://{lan_ip}:{port}/mobile",
+                    "album_root": str(album_root),
+                    "compatible_models": ["Sony ZV-E10", "Sony ZV-E10 II"],
+                    "safety_note": "严格只读相册服务：绝不写入相机或修改 SD 卡原片。",
+                },
+            )
+            return
+        if path == "/api/mobile/album":
+            custom_root = (qs.get("root") or [None])[0]
+            album_root = _resolve_mobile_album_root(custom_root)
+            self._send_json(
+                200,
+                {
+                    "album_root": str(album_root),
+                    "items": list_mobile_album_items(album_root),
+                },
+            )
+            return
+        if path == "/api/mobile/file":
+            rel = (qs.get("path") or [""])[0]
+            custom_root = (qs.get("root") or [None])[0]
+            album_root = _resolve_mobile_album_root(custom_root)
+            try:
+                target = safe_resolve_album_file(album_root, rel)
+            except ValueError as exc:
+                self._send_json(400, {"error": str(exc)})
+                return
+            except FileNotFoundError as exc:
+                self._send_json(404, {"error": str(exc)})
+                return
+            ctype, _ = mimetypes.guess_type(target.name)
+            self._send(
+                200,
+                target.read_bytes(),
+                ctype or "application/octet-stream",
+                {"Content-Disposition": f'inline; filename="{target.name}"'},
+            )
             return
         if path == "/api/easy/goals":
             self._send_json(200, [g.to_dict() for g in EASY_GOALS])
@@ -1589,6 +2019,148 @@ class StudioHandler(BaseHTTPRequestHandler):
             try:
                 res = organize_sony_sd_media(sd_root, dest_root, dry_run=dry_run)
                 self._send_json(200, res)
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        # ---------------- SAFE ROADMAP v3.0 ENDPOINTS ----------------
+        if path == "/api/roadmap/burst-cull":
+            if Image is None:
+                self._send_json(500, {"ok": False, "error": "pillow_not_installed"})
+                return
+            raw_list = payload.get("frames_b64") or []
+            if raw_list:
+                frames = [
+                    Image.open(BytesIO(base64.b64decode(item))).convert("RGB")
+                    for item in raw_list[:8]
+                ]
+            else:
+                frames = _build_demo_burst_frames(
+                    str(payload.get("sample", "portrait")), mode="cull"
+                )
+            report = cull_super_burst(frames)
+            sheet_png = render_burst_cull_sheet_png(frames, report)
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "report": report.to_dict(),
+                    "sheet_png_b64": base64.b64encode(sheet_png).decode("ascii"),
+                },
+            )
+            return
+
+        if path == "/api/roadmap/mfnr":
+            if Image is None:
+                self._send_json(500, {"ok": False, "error": "pillow_not_installed"})
+                return
+            raw_list = payload.get("frames_b64") or []
+            try:
+                if raw_list:
+                    frames = [
+                        Image.open(BytesIO(base64.b64decode(item))).convert("RGB")
+                        for item in raw_list[:8]
+                    ]
+                else:
+                    frames = _build_demo_burst_frames(
+                        str(payload.get("sample", "portrait")), mode="mfnr"
+                    )
+                stacked, meta = stack_mfnr_denoise(frames)
+                self._send_json(
+                    200,
+                    {"ok": True, "meta": meta, "result_png_b64": _png_b64(stacked)},
+                )
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/roadmap/focus-stack":
+            if Image is None:
+                self._send_json(500, {"ok": False, "error": "pillow_not_installed"})
+                return
+            raw_list = payload.get("frames_b64") or []
+            try:
+                if raw_list:
+                    frames = [
+                        Image.open(BytesIO(base64.b64decode(item))).convert("RGB")
+                        for item in raw_list[:8]
+                    ]
+                else:
+                    frames = _build_demo_burst_frames(
+                        str(payload.get("sample", "portrait")), mode="focus"
+                    )
+                merged, meta = stack_focus_bracket(frames)
+                self._send_json(
+                    200,
+                    {"ok": True, "meta": meta, "result_png_b64": _png_b64(merged)},
+                )
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/roadmap/double-exposure":
+            if Image is None:
+                self._send_json(500, {"ok": False, "error": "pillow_not_installed"})
+                return
+            try:
+                img_a = (
+                    Image.open(BytesIO(base64.b64decode(payload["image_a_b64"]))).convert("RGB")
+                    if payload.get("image_a_b64")
+                    else _load_sample_image("portrait")
+                )
+                img_b = (
+                    Image.open(BytesIO(base64.b64decode(payload["image_b_b64"]))).convert("RGB")
+                    if payload.get("image_b_b64")
+                    else _load_sample_image("street")
+                )
+                blend_mode = str(payload.get("blend_mode", "screen"))
+                aspect = str(payload.get("aspect", "3:2"))
+                if blend_mode not in DOUBLE_EXPOSURE_MODES:
+                    raise ValueError(f"Unsupported blend_mode: {blend_mode}")
+                if aspect not in DOUBLE_EXPOSURE_ASPECTS:
+                    raise ValueError(f"Unsupported aspect: {aspect}")
+                out_img = compose_double_exposure(
+                    img_a,
+                    img_b,
+                    blend_mode=blend_mode,
+                    aspect=aspect,
+                    alpha=float(payload.get("alpha", 0.55)),
+                )
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "blend_mode": blend_mode,
+                        "aspect": aspect,
+                        "result_png_b64": _png_b64(out_img),
+                    },
+                )
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/roadmap/dual-hud":
+            if Image is None:
+                self._send_json(500, {"ok": False, "error": "pillow_not_installed"})
+                return
+            img = _image_from_payload(payload, max_w=640)
+            png_bytes, hud = render_dual_hud_preview_png(img)
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "hud": hud.to_dict(),
+                    "preview_png_b64": base64.b64encode(png_bytes).decode("ascii"),
+                },
+            )
+            return
+
+        if path == "/api/roadmap/verify-backup":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            dest_root = str(payload.get("dest_root", "")).strip()
+            try:
+                rep = verify_sd_backup_integrity(sd_root, dest_root)
+                self._send_json(200, {"ok": True, **rep.to_dict()})
             except Exception as exc:
                 self._send_json(400, {"ok": False, "error": str(exc)})
             return
@@ -1860,7 +2432,9 @@ class StudioHandler(BaseHTTPRequestHandler):
 def serve_studio(host: str = "127.0.0.1", port: int = 8765, *, open_browser: bool = False) -> None:
     srv = HTTPServer((host, port), StudioHandler)
     url = f"http://{host}:{port}"
-    print(f"ZVE10-CreatorOS v2.0 傻瓜一键助手运行中: {url} (按 Ctrl+C 停止)")
+    lan_url = f"http://{get_local_lan_ip()}:{port}/mobile"
+    print(f"ZVE10-CreatorOS v3.0 安全增强路线版运行中: {url} (按 Ctrl+C 停止)")
+    print(f"手机免装直连相册 (同 Wi-Fi 打开): {lan_url}")
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:

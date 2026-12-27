@@ -8,6 +8,7 @@ add_library(creator_hud STATIC
     overlay_prompter.c
     overlay_level_hist.c
     overlay_safezone.c
+    overlay_burst_safety.c
 )
 target_include_directories(creator_hud PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 

@@ -70,6 +70,23 @@ int main(void) {
     assert(mode == CREATOR_SAFEZONE_DOUYIN_9X16);
     assert(p.active && p.rot180 && dh.enabled);
 
+    /* 5. Super-Burst & Thermal/Read-Only Safety Guard */
+    creator_burst_guard_t bg;
+    creator_burst_guard_init(&bg);
+    assert(bg.readonly_lock == true);
+    assert(creator_burst_guard_can_capture(&bg) == false);
+    bg.active = true;
+    bg.max_safe_frames = 3;
+    assert(creator_burst_guard_can_capture(&bg) == true);
+    assert(creator_burst_guard_record_frame(&bg, 410) == true);
+    assert(bg.frames_captured == 1);
+    /* Thermal cutoff halts burst safely before overheating */
+    assert(creator_burst_guard_record_frame(&bg, 530) == false);
+    assert(bg.thermal_throttled == true);
+    assert(bg.active == false);
+    creator_rect_t badge_flip = creator_burst_guard_get_badge_rect(true);
+    assert(badge_flip.x == CREATOR_LCD_W - (14 + 196));
+
     printf("test_hud_host: ALL C99 HUD INVARIANTS PASSED!\n");
     return 0;
 }

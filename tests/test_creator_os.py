@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import threading
+import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from http.server import HTTPServer
@@ -11,14 +13,18 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 from zve10_creator import (
     ASPECT_PRESETS,
     CREATOR_SCENE_WIZARDS,
+    DOUBLE_EXPOSURE_ASPECTS,
+    DOUBLE_EXPOSURE_MODES,
     EASY_GOALS,
     SONY_ZVE10_PP_RECIPES,
     OverlayFrame,
+    __version__,
+    analyze_dual_hud,
     analyze_exposure,
     apply_look_to_image,
     build_batch_qc_report,
@@ -29,6 +35,8 @@ from zve10_creator import (
     build_zplook_bundle,
     build_zppose_bundle,
     compile_prompter_zppose,
+    compose_double_exposure,
+    cull_super_burst,
     detect_sony_sd_cards,
     diagnose_and_recommend_photo,
     export_davinci_csv_markers,
@@ -39,11 +47,14 @@ from zve10_creator import (
     get_signature_looks,
     inspect_zplook_binary,
     inspect_zppose_binary,
+    list_mobile_album_items,
     match_reference_photo_to_look,
     organize_sony_sd_media,
     parse_cube_to_look,
     parse_sony_sidecar_xml,
+    render_burst_cull_sheet_png,
     render_camera_cheatcard_png,
+    render_dual_hud_preview_png,
     render_false_color_ire,
     render_grade_comparison_png,
     render_lineart_preview_png,
@@ -51,10 +62,15 @@ from zve10_creator import (
     render_zebra_overlay,
     rle_decode_2bit,
     rle_encode_2bit,
+    safe_resolve_album_file,
     scan_sony_sd_media,
+    score_frame_sharpness,
     slice_script,
+    stack_focus_bracket,
+    stack_mfnr_denoise,
     sync_pack_to_sd,
     verify_directory_manifest,
+    verify_sd_backup_integrity,
     verify_zplook_bundle,
     verify_zppose_bundle,
 )
@@ -599,6 +615,262 @@ def test_easy_mode_http_api_endpoints() -> None:
         )
         with urllib.request.urlopen(req_zip) as r:
             assert r.read()[:2] == b"PK"  # Valid ZIP archive
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def _make_checker_image(w: int = 160, h: int = 120, cell: int = 8) -> Image.Image:
+    im = Image.new("RGB", (w, h), (40, 44, 52))
+    draw = ImageDraw.Draw(im)
+    for y in range(0, h, cell):
+        for x in range(0, w, cell):
+            if ((x // cell) + (y // cell)) % 2 == 0:
+                draw.rectangle([x, y, x + cell - 1, y + cell - 1], fill=(215, 220, 230))
+    return im
+
+
+def test_safe_roadmap_v3_burst_mfnr_focus_double_exp_and_dual_hud() -> None:
+    assert __version__ == "3.0.0"
+
+    # 1. Super-Burst Smart Culler locks onto the sharp frame over blurred frames
+    sharp = _make_checker_image()
+    blur_soft = sharp.filter(ImageFilter.GaussianBlur(radius=2.5))
+    blur_heavy = sharp.filter(ImageFilter.GaussianBlur(radius=5.0))
+    assert score_frame_sharpness(sharp) > score_frame_sharpness(blur_soft)
+    report = cull_super_burst([blur_soft, sharp, blur_heavy], labels=["blur1", "hero", "blur2"])
+    assert report.hero_index == 1
+    assert report.hero_label == "hero"
+    assert report.frames[1].is_hero is True
+    sheet = render_burst_cull_sheet_png([blur_soft, sharp, blur_heavy], report)
+    assert sheet[:8] == b"\x89PNG\r\n\x1a\n"
+
+    # 2. MFNR Multi-Frame Noise Reduction cancels zero-mean high-ISO grain
+    clean = Image.new("RGB", (120, 90), (118, 122, 126))
+    raw = clean.tobytes()
+    noisy_frames: list[Image.Image] = []
+    for idx in range(4):
+        buf = bytearray(len(raw))
+        sign = 1 if idx % 2 == 0 else -1
+        for i, v in enumerate(raw):
+            delta = (((i * 29 + idx * 53) % 41) - 20) * sign
+            buf[i] = max(0, min(255, v + delta))
+        noisy_frames.append(Image.frombytes("RGB", clean.size, bytes(buf)))
+    stacked, mfnr_meta = stack_mfnr_denoise(noisy_frames)
+    assert stacked.size == clean.size
+    assert mfnr_meta["frames_stacked"] == 4
+    assert mfnr_meta["stacked_noise_var"] < mfnr_meta["single_frame_noise_var"]
+    assert mfnr_meta["noise_reduction_pct"] > 50.0
+
+    # 3. Focus Bracketing Fusion combines left-sharp + right-sharp focal planes
+    w, h = sharp.size
+    mid = w // 2
+    flat = Image.new("RGB", (w, h), (120, 120, 120))
+    left_sharp = flat.copy()
+    left_sharp.paste(sharp.crop((0, 0, mid, h)), (0, 0))
+    right_sharp = flat.copy()
+    right_sharp.paste(sharp.crop((mid, 0, w, h)), (mid, 0))
+    fused, focus_meta = stack_focus_bracket([left_sharp, right_sharp])
+    assert focus_meta["frames_fused"] == 2
+    assert min(focus_meta["frame_contributions_pct"]) >= 30.0
+    assert score_frame_sharpness(fused) > score_frame_sharpness(left_sharp)
+    assert score_frame_sharpness(fused) > score_frame_sharpness(right_sharp)
+
+    # 4. Non-Destructive Double Exposure: all 7 blend modes x 4 aspects
+    img_a = Image.new("RGB", (300, 200), (80, 120, 180))
+    img_b = Image.new("RGB", (300, 200), (200, 110, 70))
+    for mode in DOUBLE_EXPOSURE_MODES:
+        out_m = compose_double_exposure(img_a, img_b, blend_mode=mode, aspect="3:2", alpha=0.5)
+        assert out_m.mode == "RGB"
+    for aspect, (aw, ah) in DOUBLE_EXPOSURE_ASPECTS.items():
+        out_a = compose_double_exposure(img_a, img_b, blend_mode="screen", aspect=aspect)
+        assert abs((out_a.width / out_a.height) - (aw / ah)) < 0.05
+    with pytest.raises(ValueError):
+        compose_double_exposure(img_a, img_b, blend_mode="unsupported")
+    with pytest.raises(ValueError):
+        compose_double_exposure(img_a, img_b, aspect="99:1")
+
+    # 5. Simultaneous Dual HUD (32-bin histogram + electronic horizon level)
+    hud = analyze_dual_hud(sharp)
+    assert len(hud.bins_32) == 32
+    assert all(0 <= b <= 100 for b in hud.bins_32)
+    hud_png, hud2 = render_dual_hud_preview_png(sharp)
+    assert hud_png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert len(hud2.bins_32) == 32
+
+
+def test_safe_roadmap_v3_backup_verifier_and_mobile_sandbox(tmp_path: Path) -> None:
+    fake_sd = tmp_path / "SONY_SD"
+    (fake_sd / "DCIM" / "100MSDCF").mkdir(parents=True)
+    (fake_sd / "PRIVATE" / "M4ROOT" / "CLIP").mkdir(parents=True)
+    jpg = fake_sd / "DCIM" / "100MSDCF" / "DSC00101.JPG"
+    mp4 = fake_sd / "PRIVATE" / "M4ROOT" / "CLIP" / "C0010.MP4"
+    xml = fake_sd / "PRIVATE" / "M4ROOT" / "CLIP" / "C0010M01.XML"
+    jpg.write_bytes(b"real-jpg-content-12345")
+    mp4.write_bytes(b"real-mp4-content-67890")
+    xml.write_text(
+        '<?xml version="1.0"?><NonRealTimeMeta><CreationDate value="2026-12-27T10:00:00+08:00"/>'
+        "</NonRealTimeMeta>",
+        encoding="utf-8",
+    )
+
+    dest = tmp_path / "backup_dest"
+    org = organize_sony_sd_media(fake_sd, dest, dry_run=False)
+    assert org["copied_count"] == 2
+
+    # Clean backup passes SHA-256 verification (JPG + MP4 + paired XML = 3 files)
+    ok_rep = verify_sd_backup_integrity(fake_sd, dest)
+    assert ok_rep.safe_to_format is True
+    assert ok_rep.verified_ok == 3
+    assert ok_rep.missing_files == ()
+    assert ok_rep.mismatched_files == ()
+    assert ok_rep.to_dict()["readonly_on_sd"] is True
+
+    # Corrupted backup MUST block formatting
+    copied_mp4 = dest / "2026-12-27" / "视频_MP4" / "C0010.MP4"
+    copied_mp4.write_bytes(b"corrupted-bytes")
+    bad_rep = verify_sd_backup_integrity(fake_sd, dest)
+    assert bad_rep.safe_to_format is False
+    assert len(bad_rep.mismatched_files) == 1
+
+    # Missing backup file MUST block formatting
+    copied_mp4.unlink()
+    miss_rep = verify_sd_backup_integrity(fake_sd, dest)
+    assert miss_rep.safe_to_format is False
+    assert len(miss_rep.missing_files) == 1
+
+    # SD card originals MUST remain untouched
+    assert jpg.read_bytes() == b"real-jpg-content-12345"
+    assert mp4.read_bytes() == b"real-mp4-content-67890"
+
+    # Mobile album listing & strict path-traversal sandbox
+    secret = tmp_path / "secret.txt"
+    secret.write_text("top-secret", encoding="utf-8")
+    items = list_mobile_album_items(fake_sd)
+    assert len(items) == 2
+    resolved = safe_resolve_album_file(fake_sd, items[0]["rel_path"])
+    assert resolved.is_file()
+    with pytest.raises(ValueError):
+        safe_resolve_album_file(fake_sd, "../secret.txt")
+    with pytest.raises(ValueError):
+        safe_resolve_album_file(fake_sd, "DCIM/../../secret.txt")
+
+
+def test_safe_roadmap_v3_cli_and_http_api(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Prepare small local test images for CLI commands
+    sharp = _make_checker_image(120, 80)
+    blur = sharp.filter(ImageFilter.GaussianBlur(radius=3.0))
+    f1 = tmp_path / "f1.png"
+    f2 = tmp_path / "f2.png"
+    sharp.save(f1)
+    blur.save(f2)
+
+    sheet_p = tmp_path / "sheet.png"
+    assert main(["burst-cull", str(f2), str(f1), "--sheet", str(sheet_p)]) == 0
+    bc = json.loads(capsys.readouterr().out)
+    assert bc["ok"] is True and bc["hero_index"] == 1 and sheet_p.exists()
+
+    mfnr_p = tmp_path / "mfnr.png"
+    assert main(["mfnr", str(f1), str(f2), "-o", str(mfnr_p)]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True and mfnr_p.exists()
+
+    focus_p = tmp_path / "focus.png"
+    assert main(["focus-stack", str(f1), str(f2), "-o", str(focus_p)]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True and focus_p.exists()
+
+    de_p = tmp_path / "de.png"
+    assert (
+        main(
+            [
+                "double-exp",
+                str(f1),
+                str(f2),
+                "--mode",
+                "overlay",
+                "--aspect",
+                "1:1",
+                "-o",
+                str(de_p),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["ok"] is True and de_p.exists()
+
+    hud_p = tmp_path / "hud.png"
+    assert main(["dual-hud", str(f1), "-o", str(hud_p)]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True and hud_p.exists()
+
+    # Verify-backup CLI
+    fake_sd = tmp_path / "sd"
+    (fake_sd / "DCIM" / "100MSDCF").mkdir(parents=True)
+    (fake_sd / "DCIM" / "100MSDCF" / "DSC0001.JPG").write_bytes(b"abc123")
+    bk = tmp_path / "bk"
+    organize_sony_sd_media(fake_sd, bk, dry_run=False)
+    assert main(["verify-backup", str(fake_sd), str(bk)]) == 0
+    assert json.loads(capsys.readouterr().out)["safe_to_format"] is True
+
+    # HTTP v3.0 API + /mobile endpoints + traversal protection
+    srv = HTTPServer(("127.0.0.1", 0), StudioHandler)
+    port = srv.server_address[1]
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        with urllib.request.urlopen(f"{base}/mobile") as r:
+            mob_html = r.read().decode("utf-8")
+            assert "ZVE10 手机直连" in mob_html
+        with urllib.request.urlopen(f"{base}/api/mobile/info") as r:
+            info = json.loads(r.read())
+            assert "/mobile" in info["mobile_url"]
+            assert "Sony ZV-E10 II" in info["compatible_models"]
+
+        q_root = urllib.parse.quote(str(fake_sd))
+        with urllib.request.urlopen(f"{base}/api/mobile/album?root={q_root}") as r:
+            alb = json.loads(r.read())
+            assert len(alb["items"]) == 1
+            rel_path = alb["items"][0]["rel_path"]
+
+        with urllib.request.urlopen(
+            f"{base}/api/mobile/file?root={q_root}&path={urllib.parse.quote(rel_path)}"
+        ) as r:
+            assert r.read() == b"abc123"
+
+        # Path traversal MUST be rejected with HTTP 400
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            urllib.request.urlopen(f"{base}/api/mobile/file?root={q_root}&path=../secret.txt")
+        assert exc_info.value.code == 400
+
+        for ep, body, key in [
+            ("/api/roadmap/burst-cull", {"sample": "portrait"}, "sheet_png_b64"),
+            ("/api/roadmap/mfnr", {"sample": "portrait"}, "result_png_b64"),
+            ("/api/roadmap/focus-stack", {"sample": "portrait"}, "result_png_b64"),
+            (
+                "/api/roadmap/double-exposure",
+                {"blend_mode": "screen", "aspect": "16:9", "alpha": 0.6},
+                "result_png_b64",
+            ),
+            ("/api/roadmap/dual-hud", {"sample": "portrait"}, "preview_png_b64"),
+        ]:
+            req = urllib.request.Request(
+                f"{base}{ep}",
+                data=json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req) as r:
+                res = json.loads(r.read())
+                assert res["ok"] is True and res[key]
+
+        req_vb = urllib.request.Request(
+            f"{base}/api/roadmap/verify-backup",
+            data=json.dumps({"sd_root": str(fake_sd), "dest_root": str(bk)}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req_vb) as r:
+            vb = json.loads(r.read())
+            assert vb["ok"] is True and vb["safe_to_format"] is True
     finally:
         srv.shutdown()
         srv.server_close()

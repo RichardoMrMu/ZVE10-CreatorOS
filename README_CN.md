@@ -1,10 +1,10 @@
 <div align="center">
 
-# ZVE10-CreatorOS v2.0（傻瓜一键版）
+# ZVE10-CreatorOS v3.0（安全增强路线版）
 
-**专为 Sony ZV-E10 打造的傻瓜一键创作助手 + 专业工坊：不懂参数也能 3 秒上手，直击日常拍摄四大痛点。**
+**专为 Sony ZV-E10 一代 / 二代打造的零刷机安全创作助手 + 计算摄影工坊 + 专业工作台：绝不刷固件、零变砖与保修风险、傻瓜 3 秒上手。**
 
-Windows 双击 [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) 即开 → **3 步一键装 SD 卡 / 下 ZIP** · **拍完自动体检打分 + 精选 3 款胶片色一键存图** · **中文菜单手机抄作业卡** · **一键安全导卡按日期整理** · **右上角一键切换 6 大专业工坊**。
+Windows 双击 [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) 即开 → **超级连拍智能挑片 / 多帧降噪 MFNR / 景深合成** · **7 模式 × 4 画幅无损双重曝光** · **直方图 + 电子水平仪同屏 HUD** · **格式化前 SHA-256 逐文件验真** · **手机免装 App 局域网直存相册 (`/mobile`)** · **3 步一键装 SD 卡 & 6 大专业工坊**。
 
 [![CI](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -56,6 +56,17 @@ Windows 双击 [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜�
 
 ---
 
+### 4. 安全增强路线工坊 v3.0（绝不刷机 · ZV-E10 一代 / 二代全通用）
+全程不进相机工程模式、不写入机身闪存、对 SD 卡原片严格只读，零变砖与官方保修风险：
+- **超级连拍智能挑片**：按拉普拉斯锐度与高光安全综合打分，自动锁定连拍序列中最清晰的主图并生成对比总览表。
+- **夜景多帧降噪 (MFNR) & 微距景深合成 (Focus Stack)**：本地融合 2–8 张连拍显著降低高感噪点，或将近/远焦点合成为全景深清晰成片。
+- **无损双重曝光工坊**：支持 7 种经典混合模式（`screen` / `lighten` / `multiply` / `overlay` / `average` / `add` / `soft_light`）× 4 种画幅（`3:2` / `16:9` / `4:3` / `1:1`），原片零改动。
+- **直方图 + 电子水平仪同屏 HUD**：左下 32 柱亮度直方图与右下电子水平仪同屏显示，并配套纯 C99 连拍/温控/只读安全锁模块（`overlay_burst_safety.c`）。
+- **格式化前 SHA-256 逐文件验真**：格式化 SD 卡前对 `DCIM/`、`PRIVATE/M4ROOT/CLIP/` 及同名 `M01.XML` 旁挂元数据逐字节比对哈希，100% 一致才放行。
+- **手机免装 App 直连伴侣 (`/mobile`)**：手机连同一 Wi-Fi 浏览器即开，支持 Web Share / 一键原图直存手机相册与随身抄作业卡，下载接口内置防路径穿越沙箱保护。
+
+---
+
 ## 右上角一键切换「🔧 专业工坊」（6 大进阶工具全部保留）
 新手日常用「傻瓜模式」3 秒搞定；想深度调色或研究底层，随时点右上角切进 6 大专业工坊：
 - **20 套高光安全胶片 & Log 配方** + 可拖动原图/调色分屏幕布 + 6 维自定义滑块 + 电影截图以图仿色
@@ -88,12 +99,21 @@ zve10-creator easy
 zve10-creator cheatcard --goal talking_head -o ZVE10_抄作业卡.png
 zve10-creator zip-pack --goal talking_head -o ZVE10_一键装机包.zip
 
-# 只读安全整理索尼 SD 卡素材（默认预演，加 --apply 安全复制，绝不删原卡）
+# 只读安全整理索尼 SD 卡素材 + 格式化前 SHA-256 逐文件验真
 zve10-creator organize G:\ D:\Videos\ZVE10_素材整理 --apply
+zve10-creator verify-backup G:\ D:\Videos\ZVE10_素材整理
+
+# 安全增强路线 v3.0 命令行工具（全只读、绝不改原片）
+zve10-creator burst-cull burst_01.jpg burst_02.jpg burst_03.jpg --sheet burst_sheet.png
+zve10-creator mfnr night_01.jpg night_02.jpg night_03.jpg night_04.jpg -o night_clean.png
+zve10-creator focus-stack near.jpg far.jpg -o macro_fused.png
+zve10-creator double-exp portrait.jpg street.jpg --mode screen --aspect 3:2 -o double_exp.png
+zve10-creator dual-hud photo.jpg -o dual_hud.png
+zve10-creator mobile --port 8765
 ```
 
-## C99 机内 HUD 模块（`hud_modules/`）
-净室 C99 实现（`640×480`、`RGBA4444`、`rot180` 翻转屏镜像），每次提交由 CI 用 `gcc -std=c99 -Wall -Wextra -Werror` 严格编译并运行单测。
+## C99 机内 HUD 与安全保护模块（`hud_modules/`）
+净室 C99 实现（`640×480`、`RGBA4444`、`rot180` 翻转屏镜像、连拍缓冲与机身温控/只读安全锁 `overlay_burst_safety.c`），每次提交由 CI 用 `gcc -std=c99 -Wall -Wextra -Werror` 严格编译并运行单测。
 
 ## 开源协议
 [Apache-2.0](LICENSE) © 2026 [RichardoMrMu](https://github.com/RichardoMrMu)

@@ -1,10 +1,10 @@
 <div align="center">
 
-# ZVE10-CreatorOS v2.0
+# ZVE10-CreatorOS v3.0 (Zero-Brick Safe Roadmap Edition)
 
-**The Foolproof 1-Click Creator Assistant & Pro Studio for Sony ZV-E10.**
+**The Foolproof 1-Click Creator Assistant, Safe Computational Suite & Pro Studio for Sony ZV-E10 & ZV-E10 II.**
 
-Double-click [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) / [`Launch_ZVE10_CreatorOS.bat`](Launch_ZVE10_CreatorOS.bat) → **3-Step 1-Click SD Install or ZIP** · **Auto-Pilot Photo Doctor (0–100 Score + Top-3 Visual Looks + Save HD JPG)** · **Phone-Ready Copy-Settings Cheat Cards** · **Safe Read-Only SD Media Organizer** · **1-Click Pro Studio Toggle (6 Power Tabs)**.
+Double-click [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) / [`Launch_ZVE10_CreatorOS.bat`](Launch_ZVE10_CreatorOS.bat) → **Zero-Reflash & Warranty-Safe Architecture** · **Super-Burst Smart Culler + MFNR + Focus Stack** · **7-Mode × 4-Aspect Non-Destructive Double Exposure** · **Simultaneous Dual Histogram + Level HUD** · **Pre-Format SHA-256 SD Backup Verifier** · **Zero-Install Mobile Companion (`/mobile`)** · **3-Step 1-Click SD Install & 6-Tab Pro Studio**.
 
 [![CI](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -58,6 +58,17 @@ Pick your shooting goal and download a crisp vertical phone PNG card with exact 
 
 ---
 
+### 4. Zero-Brick Safe Roadmap Suite v3.0 (Compatible with Sony ZV-E10 & ZV-E10 II)
+Zero camera firmware flashing, zero service-mode USB writes, strictly read-only on your SD card originals:
+- **Super-Burst Smart Culler**: Ranks multi-frame bursts by Laplacian edge sharpness and highlight safety, locks onto the sharpest Hero frame, and renders a side-by-side contact sheet PNG.
+- **Multi-Frame Noise Reduction (MFNR) & Focus Bracketing Fusion**: Cleanly stacks 2–8 high-ISO burst shots to suppress random sensor noise, or fuses front-to-back focal planes into a single sharp frame.
+- **Non-Destructive Double Exposure Studio**: 7 blend modes (`screen`, `lighten`, `multiply`, `overlay`, `average`, `add`, `soft_light`) × 4 aspect ratios (`3:2`, `16:9`, `4:3`, `1:1`) with live mix control.
+- **Simultaneous Dual Histogram + Electronic Level HUD**: Live 32-bin luma histogram paired with electronic horizon level in a single non-overlapping view, backed by portable C99 safety modules (`overlay_burst_safety.c`).
+- **Pre-Format SHA-256 SD Backup Integrity Verifier**: Byte-for-byte read-only hash audit across `DCIM/`, `PRIVATE/M4ROOT/CLIP/`, and paired `M01.XML` sidecars before you ever format your card.
+- **Zero-Install Touch-First Mobile Companion (`/mobile`)**: Open on iOS or Android over local Wi-Fi to browse your read-only album, save full-res photos directly to your phone gallery via Web Share / 1-tap download, and carry cheat cards on location.
+
+---
+
 ## 1-Click Pro Studio Toggle (All 6 Power-User Tools Included)
 
 Click **Pro Studio (`🔧 专业工坊`)** in the top bar anytime to unlock the full 6-tab pro workbench:
@@ -92,18 +103,27 @@ zve10-creator easy
 zve10-creator cheatcard --goal talking_head -o ZVE10_cheatcard.png
 zve10-creator zip-pack --goal talking_head -o ZVE10_SD_Pack.zip
 
-# Safe read-only Sony SD card media organizer (dry-run by default; --apply copies without deleting originals)
-zve10-creator organize G:\ D:\Videos\ZVE10_Organized
+# Safe read-only Sony SD card media organizer & pre-format SHA-256 integrity verifier
 zve10-creator organize G:\ D:\Videos\ZVE10_Organized --apply
+zve10-creator verify-backup G:\ D:\Videos\ZVE10_Organized
+
+# Safe Roadmap v3.0 computational & companion commands (strictly non-destructive)
+zve10-creator burst-cull burst_01.jpg burst_02.jpg burst_03.jpg --sheet burst_sheet.png
+zve10-creator mfnr night_01.jpg night_02.jpg night_03.jpg night_04.jpg -o night_clean.png
+zve10-creator focus-stack near.jpg far.jpg -o macro_fused.png
+zve10-creator double-exp portrait.jpg city.jpg --mode screen --aspect 3:2 -o double_exp.png
+zve10-creator dual-hud photo.jpg -o dual_hud.png
+zve10-creator mobile --port 8765
 ```
 
 ## Portable C99 HUD Modules (`hud_modules/`)
 
-Clean-room C99 layout modules for `640×480` `RGBA4444` overlays with native `rot180` flip-screen mirroring (`gcc -std=c99 -Wall -Wextra -Werror` verified on every commit): `overlay_prompter.c`, `overlay_level_hist.c`, `overlay_safezone.c`, `test_hud_host.c`.
+Clean-room C99 layout modules for `640×480` `RGBA4444` overlays with native `rot180` flip-screen mirroring (`gcc -std=c99 -Wall -Wextra -Werror` verified on every commit): `overlay_prompter.c`, `overlay_level_hist.c`, `overlay_safezone.c`, `overlay_burst_safety.c`, `test_hud_host.c`.
 
 ## Safety Architecture
 
-- **Read-Only on Camera USB & SD Media**: Never writes camera flash/NVRAM; `organize` only copies media and never deletes SD card files.
+- **Zero-Brick / Warranty-Safe Guarantee**: Never enters camera service mode or flashes camera firmware/NVRAM. Works identically for both **Sony ZV-E10 (Gen 1)** and **ZV-E10 II**.
+- **Read-Only on Camera USB & SD Media**: `organize`, `verify-backup`, and `/mobile` strictly read media without modifying or deleting SD card originals; mobile file serving blocks path traversal.
 - **Backup-First SD Sync**: Automatically archives existing `ZPLOOK`/`ZPPOSE`/`PROMPTER` into `.zve10_creator_backup/<timestamp>/`, verifies `MANIFEST.sha256`, and never modifies `DCIM/` or `PRIVATE/`.
 
 ## License

@@ -1,4 +1,4 @@
-"""Unified CLI for ZVE10-CreatorOS v2.0 (Foolproof Easy Mode + Pro Studio)."""
+"""Unified CLI for ZVE10-CreatorOS v3.0 (Zero-Brick Safe Roadmap & Pro Studio)."""
 
 from __future__ import annotations
 
@@ -33,6 +33,17 @@ from .prompter import (
     export_prompter_srt,
     export_prompter_txt,
     slice_script,
+)
+from .safe_roadmap import (
+    DOUBLE_EXPOSURE_ASPECTS,
+    DOUBLE_EXPOSURE_MODES,
+    compose_double_exposure,
+    cull_super_burst,
+    render_burst_cull_sheet_png,
+    render_dual_hud_preview_png,
+    stack_focus_bracket,
+    stack_mfnr_denoise,
+    verify_sd_backup_integrity,
 )
 from .safezone import build_creator_safezone_zppose
 from .sd_sync import build_sd_pack, detect_sony_sd_cards, sync_pack_to_sd
@@ -155,6 +166,55 @@ def main(argv: Sequence[str] | None = None) -> int:
     sdi_p.add_argument("pack_dir", type=str)
     sdi_p.add_argument("sd_root", type=str)
     sdi_p.add_argument("--apply", action="store_true", help="Actually copy files with auto-backup.")
+
+    bc_p = sub.add_parser(
+        "burst-cull", help="Super-Burst smart sharpness/exposure culler & hero contact sheet."
+    )
+    bc_p.add_argument("images", nargs="+", help="Burst photo paths.")
+    bc_p.add_argument(
+        "-o", "--out", "--sheet", dest="out", type=str, default="burst_cull_sheet.png"
+    )
+
+    mfnr_p = sub.add_parser(
+        "mfnr", help="Safe zero-brick Multi-Frame Noise Reduction (MFNR) burst stacker."
+    )
+    mfnr_p.add_argument("images", nargs="+", help="2-8 burst photo paths.")
+    mfnr_p.add_argument("-o", "--out", type=str, default="mfnr_denoised.jpg")
+
+    fs_p = sub.add_parser(
+        "focus-stack", help="Safe non-destructive Focus Bracketing depth-fusion stacker."
+    )
+    fs_p.add_argument("images", nargs="+", help="2-8 focus-bracketed photo paths.")
+    fs_p.add_argument("-o", "--out", type=str, default="focus_stacked.jpg")
+
+    de_p = sub.add_parser(
+        "double-exp", help="Non-destructive 7-blend x 4-aspect Double Exposure composer."
+    )
+    de_p.add_argument("image_a", type=str)
+    de_p.add_argument("image_b", type=str)
+    de_p.add_argument("--mode", type=str, default="screen", choices=list(DOUBLE_EXPOSURE_MODES))
+    de_p.add_argument("--aspect", type=str, default="3:2", choices=list(DOUBLE_EXPOSURE_ASPECTS))
+    de_p.add_argument("--alpha", type=float, default=0.55)
+    de_p.add_argument("-o", "--out", type=str, default="double_exposure.jpg")
+
+    dh_p = sub.add_parser(
+        "dual-hud", help="Simultaneous Live Histogram + Electronic Horizon Level HUD analyzer."
+    )
+    dh_p.add_argument("image_path", type=str)
+    dh_p.add_argument("-o", "--out", type=str, default="dual_hud_preview.png")
+
+    vb_p = sub.add_parser(
+        "verify-backup",
+        help="Read-only SHA-256 backup verifier before formatting a Sony SD card.",
+    )
+    vb_p.add_argument("sd_root", type=str)
+    vb_p.add_argument("dest_root", type=str)
+
+    mob_p = sub.add_parser(
+        "mobile",
+        help="Launch LAN Mobile Touch Companion & Direct Album Saver (binds 0.0.0.0).",
+    )
+    mob_p.add_argument("--port", type=int, default=8765)
 
     args = parser.parse_args(argv)
 
@@ -383,6 +443,98 @@ def main(argv: Sequence[str] | None = None) -> int:
                 indent=2,
             )
         )
+        return 0
+
+    if args.cmd == "burst-cull":
+        rep = cull_super_burst(args.images)
+        sheet = render_burst_cull_sheet_png(args.images, rep)
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(sheet)
+        print(
+            json.dumps(
+                {"ok": True, "out_png": str(out.resolve()), **rep.to_dict()},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.cmd == "mfnr":
+        stacked, meta = stack_mfnr_denoise(args.images)
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        stacked.save(out, quality=95)
+        print(
+            json.dumps(
+                {"ok": True, "out_image": str(out.resolve()), **meta},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.cmd == "focus-stack":
+        fused, meta = stack_focus_bracket(args.images)
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        fused.save(out, quality=95)
+        print(
+            json.dumps(
+                {"ok": True, "out_image": str(out.resolve()), **meta},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.cmd == "double-exp":
+        comp = compose_double_exposure(
+            args.image_a,
+            args.image_b,
+            blend_mode=args.mode,
+            aspect=args.aspect,
+            alpha=args.alpha,
+        )
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        comp.save(out, quality=95)
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "out_image": str(out.resolve()),
+                    "blend_mode": args.mode,
+                    "aspect": args.aspect,
+                    "alpha": args.alpha,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.cmd == "dual-hud":
+        png_bytes, hud = render_dual_hud_preview_png(args.image_path)
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(png_bytes)
+        print(
+            json.dumps(
+                {"ok": True, "out_png": str(out.resolve()), **hud.to_dict()},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.cmd == "verify-backup":
+        rep_v = verify_sd_backup_integrity(args.sd_root, args.dest_root)
+        print(json.dumps(rep_v.to_dict(), ensure_ascii=False, indent=2))
+        return 0 if rep_v.safe_to_format else 2
+
+    if args.cmd == "mobile":
+        serve_studio(host="0.0.0.0", port=args.port, open_browser=False)
         return 0
 
     return 0

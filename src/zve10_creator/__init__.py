@@ -1,4 +1,4 @@
-"""ZVE10-CreatorOS v2.0: Foolproof 1-Click Assistant & Pro Studio for Sony ZV-E10."""
+"""ZVE10-CreatorOS v3.0: Zero-Brick Safe Creator Assistant & Studio for Sony ZV-E10 / ZV-E10 II."""
 
 from .easy_assistant import (
     EASY_GOALS,
@@ -58,6 +58,26 @@ from .prompter import (
     export_prompter_txt,
     slice_script,
 )
+from .safe_roadmap import (
+    DOUBLE_EXPOSURE_ASPECTS,
+    DOUBLE_EXPOSURE_MODES,
+    BackupVerifyReport,
+    BurstCullReport,
+    BurstFrameScore,
+    DualHudAnalysis,
+    analyze_dual_hud,
+    compose_double_exposure,
+    cull_super_burst,
+    get_local_lan_ip,
+    list_mobile_album_items,
+    render_burst_cull_sheet_png,
+    render_dual_hud_preview_png,
+    safe_resolve_album_file,
+    score_frame_sharpness,
+    stack_focus_bracket,
+    stack_mfnr_denoise,
+    verify_sd_backup_integrity,
+)
 from .safezone import (
     ASPECT_PRESETS,
     build_creator_safezone_zppose,
@@ -80,10 +100,16 @@ from .usb_guard import (
 
 __all__ = [
     "ASPECT_PRESETS",
+    "BackupVerifyReport",
+    "BurstCullReport",
+    "BurstFrameScore",
     "CREATOR_SCENE_WIZARDS",
     "ColorLookSpec",
     "CreatorScenePreset",
+    "DOUBLE_EXPOSURE_ASPECTS",
+    "DOUBLE_EXPOSURE_MODES",
     "DetectedSdCard",
+    "DualHudAnalysis",
     "EASY_GOALS",
     "EasyGoalPreset",
     "ExposureReport",
@@ -94,6 +120,7 @@ __all__ = [
     "PrompterSlide",
     "SONY_ZVE10_PP_RECIPES",
     "SdSyncResult",
+    "analyze_dual_hud",
     "analyze_exposure",
     "apply_look_to_image",
     "build_batch_qc_report",
@@ -105,6 +132,8 @@ __all__ = [
     "build_zplook_bundle",
     "build_zppose_bundle",
     "compile_prompter_zppose",
+    "compose_double_exposure",
+    "cull_super_burst",
     "detect_connected_zve10",
     "detect_sony_sd_cards",
     "diagnose_and_recommend_photo",
@@ -117,14 +146,18 @@ __all__ = [
     "extract_photo_lineart_pixels",
     "get_easy_goal",
     "get_easy_goals",
+    "get_local_lan_ip",
     "get_signature_looks",
     "inspect_zplook_binary",
     "inspect_zppose_binary",
+    "list_mobile_album_items",
     "match_reference_photo_to_look",
     "organize_sony_sd_media",
     "parse_cube_to_look",
     "parse_sony_sidecar_xml",
+    "render_burst_cull_sheet_png",
     "render_camera_cheatcard_png",
+    "render_dual_hud_preview_png",
     "render_false_color_ire",
     "render_grade_comparison_png",
     "render_lineart_preview_png",
@@ -132,11 +165,16 @@ __all__ = [
     "render_zebra_overlay",
     "rle_decode_2bit",
     "rle_encode_2bit",
+    "safe_resolve_album_file",
     "scan_sony_sd_media",
+    "score_frame_sharpness",
     "slice_script",
+    "stack_focus_bracket",
+    "stack_mfnr_denoise",
     "sync_pack_to_sd",
     "verify_directory_manifest",
+    "verify_sd_backup_integrity",
     "verify_zplook_bundle",
     "verify_zppose_bundle",
 ]
-__version__ = "2.0.0"
+__version__ = "3.0.0"

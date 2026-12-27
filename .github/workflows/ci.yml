@@ -41,6 +41,7 @@ jobs:
             hud_modules/overlay_prompter.c \
             hud_modules/overlay_level_hist.c \
             hud_modules/overlay_safezone.c \
+            hud_modules/overlay_burst_safety.c \
             hud_modules/test_hud_host.c \
             -I hud_modules -o /tmp/test_hud_host
           /tmp/test_hud_host
