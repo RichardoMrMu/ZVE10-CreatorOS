@@ -9,6 +9,7 @@ add_library(creator_hud STATIC
     overlay_level_hist.c
     overlay_safezone.c
     overlay_burst_safety.c
+    overlay_timelapse_hdr.c
 )
 target_include_directories(creator_hud PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 

@@ -149,6 +149,33 @@ bool creator_burst_guard_can_capture(const creator_burst_guard_t *g);
 bool creator_burst_guard_record_frame(creator_burst_guard_t *g, int16_t temp_deci_c);
 creator_rect_t creator_burst_guard_get_badge_rect(bool rot180);
 
+/* --- 5. Timelapse Intervalometer & 3-Step HDR Bracket Guard (overlay_timelapse_hdr.c) --- */
+typedef struct {
+    uint16_t interval_sec;
+    uint16_t total_shots;
+    uint16_t shots_taken;
+    uint16_t elapsed_sec;
+    bool hdr_bracket_mode;
+    int8_t hdr_step_ev;      /* Cycles -2, 0, +2 EV when hdr_bracket_mode is true */
+    uint8_t min_battery_pct; /* Safe low-battery auto-halt threshold */
+    bool running;
+    bool halted_safety;
+} creator_timelapse_hdr_t;
+
+void creator_timelapse_hdr_init(
+    creator_timelapse_hdr_t *s,
+    uint16_t interval_sec,
+    uint16_t total_shots,
+    bool hdr_bracket_mode
+);
+bool creator_timelapse_hdr_tick(
+    creator_timelapse_hdr_t *s,
+    uint16_t delta_sec,
+    uint8_t battery_pct,
+    int16_t temp_deci_c
+);
+creator_rect_t creator_timelapse_hdr_get_rect(bool rot180);
+
 #ifdef __cplusplus
 }
 #endif

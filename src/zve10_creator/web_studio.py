@@ -52,6 +52,18 @@ from .lut_lab import (
     get_signature_looks,
     match_reference_photo_to_look,
 )
+from .personal_suite import (
+    EXIF_FRAME_STYLES,
+    PERSONAL_BUTTON_PROFILES,
+    audit_sd_card_health,
+    audit_sony_clip_session,
+    compile_timelapse_sequence,
+    fuse_hdr_bracket,
+    plan_timelapse_intervalometer,
+    render_button_map_card_png,
+    render_exif_gallery_frame,
+    restore_sd_backup,
+)
 from .post_studio import (
     export_davinci_csv_markers,
     export_edl_markers,
@@ -276,6 +288,17 @@ def _build_demo_burst_frames(sample_key: str, *, mode: str = "cull") -> list[Any
         f_right.paste(base.crop((mid, 0, w, h)), (mid, 0))
         return [f_left, f_right]
 
+    if mode == "hdr":
+        # 3 bracketed exposures (-2EV / 0EV / +2EV) for Mertens exposure fusion
+        dark = ImageEnhance.Brightness(base).enhance(0.45)
+        bright = ImageEnhance.Brightness(base).enhance(1.65)
+        return [dark, base, bright]
+
+    if mode == "timelapse":
+        # 8 synthetic interval frames with intentional exposure flicker spikes
+        factors = [0.95, 1.28, 0.84, 1.00, 1.24, 0.86, 0.98, 1.02]
+        return [ImageEnhance.Brightness(base).enhance(f) for f in factors]
+
     # Default mode == "cull": Frame #3 is sharp hero; others blurred/overexposed
     soft1 = base.filter(ImageFilter.GaussianBlur(radius=1.8))
     soft2 = base.filter(ImageFilter.GaussianBlur(radius=3.2))
@@ -434,7 +457,7 @@ def build_studio_html() -> str:
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>ZVE10-CreatorOS v3.0 安全增强路线版 · Foolproof Studio</title>
+<title>ZVE10-CreatorOS v4.0 终极全能傻瓜自用版 · All-in-One Studio</title>
 <style>
   :root {{
     --bg:#090d14; --panel:#111827; --card:#0d1320; --border:#24314a;
@@ -582,10 +605,10 @@ def build_studio_html() -> str:
 <body>
 <div class="topbar">
   <div class="brand">
-    <span class="brand-pill">v3.0 安全增强版</span>
+    <span class="brand-pill">v4.0 全能自用版</span>
     <div>
-      <h1>索尼 ZV-E10 傻瓜创作助手 <span style="font-size:12px;color:var(--muted);font-weight:500;">(ZVE10-CreatorOS v3.0 · 绝不刷机 · 一代/二代通用)</span></h1>
-      <div class="muted" id="subTitle">零风险不刷固件 · 3步一键装SD卡 · 连拍智能挑片/多帧降噪/景深合成/双重曝光 · 直方图+水平仪同屏 · 手机免装直连</div>
+      <h1>索尼 ZV-E10 傻瓜创作助手 <span style="font-size:12px;color:var(--muted);font-weight:500;">(ZVE10-CreatorOS v4.0 · 零刷机 · 一代/二代全兼容)</span></h1>
+      <div class="muted" id="subTitle">全部功能一站傻瓜集成 · 装卡/导卡/验真/体检/连拍/MFNR/景深/HDR/双曝/延时去闪烁/EXIF边框/按键映射/健康守护/手机直连</div>
     </div>
   </div>
   <div class="row-left">
@@ -711,6 +734,7 @@ def build_studio_html() -> str:
           <button onclick="runRoadmapBurst('cull')">🏆 智能挑最锐主图</button>
           <button class="sec" onclick="runRoadmapBurst('mfnr')">🌙 多帧降噪 MFNR</button>
           <button class="sec" onclick="runRoadmapBurst('focus')">🔬 景深合成 Focus</button>
+          <button class="sec" onclick="runRoadmapBurst('hdr')">🌅 包围曝光 HDR</button>
         </div>
         <div id="burstMetaMsg" class="muted" style="margin-bottom:8px;">点击任一按钮即可实时生成结果（不改任何原片）。</div>
         <img id="burstPreviewImg" class="preview" style="display:none;" alt="Safe Roadmap Multi-Frame Output" />
@@ -767,6 +791,83 @@ def build_studio_html() -> str:
         <div class="tip-pill" style="margin-top:0;">
           🛡️ <strong>为什么选择零刷机安全架构？</strong> 全程不进入相机工程模式、不写入机身闪存，规避变砖与失去官方保修风险，同时兼容 <strong>Sony ZV-E10（一代）</strong>与 <strong>ZV-E10 II（二代）</strong>。
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EASY CARD 6: ALL-IN-ONE PERSONAL SUITE v4.0 (TIMELAPSE · EXIF FRAME · BUTTON MAP · GUARDIAN) -->
+  <div class="easy-section" style="border-color:#1e4d3b;">
+    <div class="easy-title">
+      <h2>🧰 个人全能自用中心 v4.0（延时去闪烁 · EXIF 拍立得边框 · 按键/MR1-3 映射 · 4K 剪辑索引 · SD 健康守护）</h2>
+      <span class="tag tag-ok">全量能力一站整合 · 稳定 · 安全 · 傻瓜自用</span>
+    </div>
+
+    <div class="two-eq">
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <strong>⏱️ 延时摄影间隔计算 &amp; 自动去闪烁合成</strong>
+          <span class="tag">零依赖离线合成</span>
+        </div>
+        <div class="row-left" style="margin-bottom:8px;">
+          <label class="muted">成片秒数 <input type="number" id="tlTargetSec" value="10" min="2" max="120" style="width:68px;" /></label>
+          <label class="muted">帧率 <input type="number" id="tlFps" value="24" min="6" max="60" style="width:64px;" /></label>
+          <label class="muted">拍摄分钟 <input type="number" id="tlShootMin" value="30" min="1" max="600" style="width:72px;" /></label>
+          <button class="sec" onclick="runTimelapsePlan()">📐 算机身参数</button>
+          <button onclick="runTimelapseDemo()">🎬 去闪烁合成试跑</button>
+        </div>
+        <div id="tlOutMsg" class="muted" style="margin-bottom:8px;">算好间隔秒数与张数直接填进 ZV-E10「间隔拍摄功能」；拍完选连拍序列即可自动去闪烁出动图。</div>
+        <img id="tlPreviewImg" class="preview" style="display:none;" alt="Deflickered Timelapse Output" />
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <strong>🖼️ 一键 EXIF 电影 / 拍立得画廊边框直出</strong>
+          <span class="tag">自动读索尼 EXIF</span>
+        </div>
+        <div class="row-left" style="margin-bottom:8px;">
+          <select id="exifStyle">
+            <option value="gallery_white">纯净画廊白边 (Gallery White)</option>
+            <option value="cinema_dark">暗黑电影宽幅 (Cinema Dark)</option>
+            <option value="polaroid_film">复古暖纸拍立得 (Polaroid Film)</option>
+          </select>
+          <input type="text" id="exifCaption" placeholder="可选标题（留空用机身型号）" style="flex:1; min-width:150px;" />
+          <button onclick="runExifFrame()">✨ 一键加框</button>
+        </div>
+        <div id="exifOutMsg" class="muted" style="margin-bottom:8px;">自动读取机身、光圈、快门、ISO、焦段并无损生成分享成品图（使用上方已选样片或你上传的照片）。</div>
+        <img id="exifPreviewImg" class="preview" style="display:none;" alt="EXIF Gallery Frame Output" />
+      </div>
+    </div>
+
+    <div class="two-eq" style="margin-top:14px;">
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <strong>🎮 机身自定义键 &amp; MR1/2/3 傻瓜布局卡（设一次用一辈子）</strong>
+          <select id="btnProfileSel" style="width:auto;">
+            <option value="all_round_creator">全能自用（拍照+Vlog）</option>
+            <option value="street_photo_fast">极速扫街盲操</option>
+          </select>
+          <button onclick="downloadButtonMapCard()">📱 存按键映射卡</button>
+        </div>
+        <div class="muted" style="margin-bottom:8px;">把 C1、垃圾桶键、Fn 6 格和 MR1/MR2/MR3 一次配好，以后出门完全不用再翻索尼多层菜单。</div>
+        <div style="background:#0a101c; border:1px solid var(--border); border-radius:10px; padding:10px; font-size:13px; line-height:1.7;">
+          <strong>✅ 出门开拍前 60 秒防呆清单（勾完安心出门）：</strong><br/>
+          <label><input type="checkbox" class="pf-chk" /> 电池满电 + 备电/充电宝</label> &nbsp;
+          <label><input type="checkbox" class="pf-chk" /> SD 卡已插牢且空间够用</label> &nbsp;
+          <label><input type="checkbox" class="pf-chk" /> 180° 快门（30p→1/60s）</label><br/>
+          <label><input type="checkbox" class="pf-chk" /> 人眼自动对焦开启 + 防风毛衣扣稳</label> &nbsp;
+          <label><input type="checkbox" class="pf-chk" /> 斑马纹 95+ 开启防高光炸白</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+          <strong>🛡️ SD 卡健康守护 · 剩余 4K 时长 · 4K M01.XML 剪辑索引</strong>
+        </div>
+        <div class="row-left" style="margin-bottom:8px;">
+          <button onclick="runSdGuardian()">🩺 体检 SD 卡 &amp; 算剩余 4K 分钟</button>
+          <button class="sec" onclick="runClipAudit()">🎬 扫描 4K 陀螺仪剪辑索引</button>
+        </div>
+        <div id="guardianOutMsg" class="result-msg" style="margin-top:6px;"></div>
       </div>
     </div>
   </div>
@@ -1345,8 +1446,8 @@ async function runRoadmapBurst(op) {{
   const imgEl = document.getElementById('burstPreviewImg');
   const frames_b64 = await _readFilesAsB64(document.getElementById('burstFilesIn'));
   metaEl.textContent = '⏳ 正在本地纯只读计算多帧素材...';
-  const ep = op === 'mfnr' ? '/api/roadmap/mfnr' : (op === 'focus' ? '/api/roadmap/focus-stack' : '/api/roadmap/burst-cull');
-  const r = await fetch(ep, {{
+  const epMap = {{cull:'/api/roadmap/burst-cull', mfnr:'/api/roadmap/mfnr', focus:'/api/roadmap/focus-stack', hdr:'/api/personal/hdr-merge'}};
+  const r = await fetch(epMap[op] || '/api/roadmap/burst-cull', {{
     method:'POST', headers:{{'Content-Type':'application/json'}},
     body:JSON.stringify({{sample: curEasySample, frames_b64}})
   }});
@@ -1361,11 +1462,117 @@ async function runRoadmapBurst(op) {{
   }} else if (op === 'mfnr') {{
     metaEl.innerHTML = `🌙 <strong>MFNR 多帧降噪完成！</strong>融合 ${{d.meta.frames_stacked}} 帧，高频噪点方差由 ${{d.meta.single_frame_noise_var}} 降至 ${{d.meta.stacked_noise_var}}（降噪 <strong>${{d.meta.noise_reduction_pct}}%</strong>）。`;
     imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
+  }} else if (op === 'hdr') {{
+    metaEl.innerHTML = `🌅 <strong>包围曝光 HDR 融合完成！</strong>融合 ${{d.meta.frames_fused}} 档曝光，高光溢出由 ${{d.meta.before_highlight_clip_pct}}% → ${{d.meta.after_highlight_clip_pct}}%，暗部死黑由 ${{d.meta.before_shadow_crush_pct}}% → ${{d.meta.after_shadow_crush_pct}}%。`;
+    imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
   }} else {{
     metaEl.innerHTML = `🔬 <strong>景深合成完成！</strong>融合 ${{d.meta.frames_fused}} 个焦点平面（各帧贡献占比：${{d.meta.frame_contributions_pct.join('% / ')}}%）。`;
     imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
   }}
   imgEl.style.display = 'block';
+}}
+
+async function runTimelapsePlan() {{
+  const r = await fetch('/api/personal/timelapse-plan', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{
+      target_video_sec: parseFloat(document.getElementById('tlTargetSec').value || '10'),
+      fps: parseInt(document.getElementById('tlFps').value || '24', 10),
+      shoot_duration_min: parseFloat(document.getElementById('tlShootMin').value || '30'),
+    }})
+  }});
+  const d = await r.json();
+  if (d.ok) {{
+    document.getElementById('tlOutMsg').innerHTML =
+      `📐 <strong>推荐间隔 ${{d.interval_seconds}} 秒 · 共拍 ${{d.total_shots}} 张 · 约占 ${{d.estimated_storage_gb}} GB</strong><br/>` +
+      d.zve10_menu_steps_zh.join('<br/>');
+  }}
+}}
+
+async function runTimelapseDemo() {{
+  const msg = document.getElementById('tlOutMsg');
+  const imgEl = document.getElementById('tlPreviewImg');
+  const frames_b64 = await _readFilesAsB64(document.getElementById('burstFilesIn'));
+  msg.textContent = '⏳ 正在执行滚动中值自动去闪烁并合成动图...';
+  const r = await fetch('/api/personal/timelapse-compile', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{sample: curEasySample, frames_b64, fps: 8, deflicker: true}})
+  }});
+  const d = await r.json();
+  if (d.ok) {{
+    msg.innerHTML = `🎬 <strong>延时去闪烁合成完成！</strong>共 ${{d.meta.frame_count}} 帧，亮度闪烁抖动由 ${{d.meta.flicker_before}} 降至 ${{d.meta.flicker_after}}（平顺提升 <strong>${{d.meta.flicker_reduction_pct}}%</strong>）。`;
+    imgEl.src = 'data:image/gif;base64,' + d.gif_b64;
+    imgEl.style.display = 'block';
+  }}
+}}
+
+async function runExifFrame() {{
+  const r = await fetch('/api/personal/exif-frame', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{
+      sample: curEasySample,
+      image_b64: curEasyPhotoB64,
+      style: document.getElementById('exifStyle').value,
+      caption: document.getElementById('exifCaption').value,
+    }})
+  }});
+  const d = await r.json();
+  if (d.ok) {{
+    document.getElementById('exifOutMsg').innerHTML = `🖼️ <strong>已生成 EXIF 边框成品图！</strong> 参数：<code>${{d.exif.model}} · ${{d.exif.shot_line}}</code>（右键图片即可另存）`;
+    const imgEl = document.getElementById('exifPreviewImg');
+    imgEl.src = 'data:image/png;base64,' + d.result_png_b64;
+    imgEl.style.display = 'block';
+  }}
+}}
+
+function downloadButtonMapCard() {{
+  const prof = document.getElementById('btnProfileSel').value;
+  const a = document.createElement('a');
+  a.href = `/api/personal/button-map.png?profile=${{encodeURIComponent(prof)}}`;
+  a.download = `ZVE10_按键映射卡_${{prof}}.png`;
+  a.click();
+}}
+
+async function runSdGuardian() {{
+  const sd_root = document.getElementById('orgSdDrive').value.trim() || document.getElementById('easySdDrive').value.trim();
+  const box = document.getElementById('guardianOutMsg');
+  box.classList.add('show');
+  if (!sd_root) {{
+    box.innerHTML = '💡 请先插好 SD 卡并在上方识别盘符（或输入任意本地文件夹体验空间与备份体检）。';
+    return;
+  }}
+  const r = await fetch('/api/personal/sd-health', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{sd_root}})
+  }});
+  const d = await r.json();
+  if (!d.ok) {{
+    box.innerHTML = `⚠️ 体检失败：${{d.error}}`;
+    return;
+  }}
+  const rem = d.remaining_minutes;
+  const warnTxt = (d.warnings_zh || []).length ? '<br/>⚠️ ' + d.warnings_zh.join('<br/>⚠️ ') : '';
+  box.innerHTML = `🩺 <strong>${{d.verdict_zh}}</strong><br/>可用空间：${{d.free_gb}} GB / ${{d.total_gb}} GB · 预计可录：4K 100M 约 <strong>${{rem['4k_100mbps']}} 分钟</strong> / 1080p 约 <strong>${{rem['1080p_50mbps']}} 分钟</strong><br/>历史安全备份点：${{(d.backup_snapshots||[]).length}} 个 · 0字节坏文件：${{(d.zero_byte_files||[]).length}} 个${{warnTxt}}`;
+}}
+
+async function runClipAudit() {{
+  const sd_root = document.getElementById('orgSdDrive').value.trim() || document.getElementById('easySdDrive').value.trim();
+  const box = document.getElementById('guardianOutMsg');
+  box.classList.add('show');
+  if (!sd_root) {{
+    box.innerHTML = '💡 请先输入 SD 卡盘符或素材文件夹路径，即可扫描全部 4K MP4 与 M01.XML 陀螺仪防抖元数据。';
+    return;
+  }}
+  const r = await fetch('/api/personal/clip-audit', {{
+    method:'POST', headers:{{'Content-Type':'application/json'}},
+    body:JSON.stringify({{sd_root}})
+  }});
+  const d = await r.json();
+  if (!d.ok) {{
+    box.innerHTML = `⚠️ 扫描失败：${{d.error}}`;
+    return;
+  }}
+  box.innerHTML = `🎬 <strong>扫描完成！</strong>共找到 <strong>${{d.clip_count}}</strong> 条视频（总计 ${{d.total_mb}} MB），其中 <strong>${{d.gyro_xml_ready_count}}</strong> 条已匹配 <code>M01.XML</code> 陀螺仪/Gamma 旁挂元数据（严格只读，未改动任何原片）。`;
 }}
 
 async function runDoubleExposure() {{
@@ -1870,6 +2077,19 @@ class StudioHandler(BaseHTTPRequestHandler):
                 {"Content-Disposition": f'attachment; filename="ZVE10_cheatcard_{goal_id}.png"'},
             )
             return
+        if path == "/api/personal/button-profiles":
+            self._send_json(200, [p.to_dict() for p in PERSONAL_BUTTON_PROFILES])
+            return
+        if path == "/api/personal/button-map.png":
+            prof_id = (qs.get("profile") or ["all_round_creator"])[0]
+            png = render_button_map_card_png(prof_id)
+            self._send(
+                200,
+                png,
+                "image/png",
+                {"Content-Disposition": f'attachment; filename="ZVE10_button_map_{prof_id}.png"'},
+            )
+            return
         if path == "/api/doctor":
             self._send_json(200, detect_connected_zve10().to_dict())
             return
@@ -2165,6 +2385,118 @@ class StudioHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": str(exc)})
             return
 
+        # ---------------- PERSONAL SUITE v4.0 ENDPOINTS ----------------
+        if path == "/api/personal/hdr-merge":
+            if Image is None:
+                self._send_json(500, {"ok": False, "error": "pillow_not_installed"})
+                return
+            raw_list = payload.get("frames_b64") or []
+            try:
+                if raw_list:
+                    frames = [
+                        Image.open(BytesIO(base64.b64decode(item))).convert("RGB")
+                        for item in raw_list[:5]
+                    ]
+                else:
+                    frames = _build_demo_burst_frames(
+                        str(payload.get("sample", "portrait")), mode="hdr"
+                    )
+                fused, meta = fuse_hdr_bracket(frames)
+                self._send_json(200, {"ok": True, "meta": meta, "result_png_b64": _png_b64(fused)})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/timelapse-plan":
+            try:
+                plan = plan_timelapse_intervalometer(
+                    target_video_sec=float(payload.get("target_video_sec", 10.0)),
+                    fps=int(payload.get("fps", 24)),
+                    shoot_duration_min=float(payload.get("shoot_duration_min", 30.0)),
+                )
+                self._send_json(200, {"ok": True, **plan})
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/timelapse-compile":
+            if Image is None:
+                self._send_json(500, {"ok": False, "error": "pillow_not_installed"})
+                return
+            raw_list = payload.get("frames_b64") or []
+            try:
+                if raw_list:
+                    frames = [
+                        Image.open(BytesIO(base64.b64decode(item))).convert("RGB")
+                        for item in raw_list[:60]
+                    ]
+                else:
+                    frames = _build_demo_burst_frames(
+                        str(payload.get("sample", "street")), mode="timelapse"
+                    )
+                gif_bytes, meta = compile_timelapse_sequence(
+                    frames,
+                    fps=int(payload.get("fps", 8)),
+                    deflicker=bool(payload.get("deflicker", True)),
+                )
+                self._send_json(
+                    200,
+                    {
+                        "ok": True,
+                        "meta": meta,
+                        "gif_b64": base64.b64encode(gif_bytes).decode("ascii"),
+                    },
+                )
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/exif-frame":
+            if Image is None:
+                self._send_json(500, {"ok": False, "error": "pillow_not_installed"})
+                return
+            try:
+                img = _image_from_payload(payload, max_w=1080)
+                style = str(payload.get("style", "gallery_white"))
+                if style not in EXIF_FRAME_STYLES:
+                    raise ValueError(f"Unsupported style: {style}")
+                framed, exif_info = render_exif_gallery_frame(
+                    img, style=style, caption=str(payload.get("caption", ""))
+                )
+                self._send_json(
+                    200,
+                    {"ok": True, "exif": exif_info, "result_png_b64": _png_b64(framed)},
+                )
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/sd-health":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            try:
+                self._send_json(200, audit_sd_card_health(sd_root))
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/sd-restore":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            backup_name = str(payload.get("backup_name", "")).strip()
+            dry_run = bool(payload.get("dry_run", True))
+            try:
+                self._send_json(200, restore_sd_backup(sd_root, backup_name, dry_run=dry_run))
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/clip-audit":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            try:
+                self._send_json(200, audit_sony_clip_session(sd_root))
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
         # ---------------- PRO STUDIO ENDPOINTS ----------------
         if path == "/api/prompter":
             plan = slice_script(
@@ -2433,7 +2765,7 @@ def serve_studio(host: str = "127.0.0.1", port: int = 8765, *, open_browser: boo
     srv = HTTPServer((host, port), StudioHandler)
     url = f"http://{host}:{port}"
     lan_url = f"http://{get_local_lan_ip()}:{port}/mobile"
-    print(f"ZVE10-CreatorOS v3.0 安全增强路线版运行中: {url} (按 Ctrl+C 停止)")
+    print(f"ZVE10-CreatorOS v4.0 终极全能傻瓜自用版运行中: {url} (按 Ctrl+C 停止)")
     print(f"手机免装直连相册 (同 Wi-Fi 打开): {lan_url}")
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()

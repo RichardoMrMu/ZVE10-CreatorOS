@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zve10-creator-os"
-version = "3.0.0"
-description = "Zero-Brick Safe Creator Assistant & Studio for Sony ZV-E10 / ZV-E10 II: Easy Mode, Super-Burst Culler, MFNR Denoise, Focus Stack, 7-Mode Double Exposure, Dual Histogram+Level HUD, Mobile Album Companion, SHA-256 Backup Guard & C99 HUD."
+version = "4.0.0"
+description = "All-in-One Foolproof Personal Creator Suite & Safe Computational Studio for Sony ZV-E10 & ZV-E10 II (Zero-Brick, Read-Only SD, HDR/MFNR/Focus/Double-Exp/Timelapse/EXIF/Button-Map/Guardian/Mobile)."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"

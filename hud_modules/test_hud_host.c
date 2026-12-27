@@ -87,6 +87,22 @@ int main(void) {
     creator_rect_t badge_flip = creator_burst_guard_get_badge_rect(true);
     assert(badge_flip.x == CREATOR_LCD_W - (14 + 196));
 
+    /* 6. Timelapse Intervalometer & 3-Step HDR Bracket Safety Guard */
+    creator_timelapse_hdr_t th;
+    creator_timelapse_hdr_init(&th, 5, 3, true);
+    th.running = true;
+    assert(th.hdr_step_ev == -2);
+    assert(creator_timelapse_hdr_tick(&th, 3, 80, 380) == false);
+    assert(creator_timelapse_hdr_tick(&th, 2, 80, 380) == true);  /* shot 1 (-2EV -> 0EV) */
+    assert(th.shots_taken == 1 && th.hdr_step_ev == 0);
+    assert(creator_timelapse_hdr_tick(&th, 5, 80, 380) == true);  /* shot 2 (0EV -> +2EV) */
+    assert(th.shots_taken == 2 && th.hdr_step_ev == 2);
+    /* Low battery cleanly halts before corrupting the card */
+    assert(creator_timelapse_hdr_tick(&th, 5, 10, 380) == false);
+    assert(th.halted_safety == true && th.running == false);
+    creator_rect_t tl_flip = creator_timelapse_hdr_get_rect(true);
+    assert(tl_flip.x == CREATOR_LCD_W - (430 + 196));
+
     printf("test_hud_host: ALL C99 HUD INVARIANTS PASSED!\n");
     return 0;
 }

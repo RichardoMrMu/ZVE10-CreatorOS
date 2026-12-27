@@ -1,4 +1,4 @@
-"""Unified CLI for ZVE10-CreatorOS v3.0 (Zero-Brick Safe Roadmap & Pro Studio)."""
+"""Unified CLI for ZVE10-CreatorOS v4.0 (All-in-One Foolproof Personal Suite & Pro Studio)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,17 @@ from .exposure_lab import (
 )
 from .formats import verify_zplook_bundle, verify_zppose_bundle
 from .lut_lab import export_look_to_cube, export_signature_zplook, get_signature_looks
+from .personal_suite import (
+    EXIF_FRAME_STYLES,
+    audit_sd_card_health,
+    audit_sony_clip_session,
+    compile_timelapse_sequence,
+    fuse_hdr_bracket,
+    plan_timelapse_intervalometer,
+    render_button_map_card_png,
+    render_exif_gallery_frame,
+    restore_sd_backup,
+)
 from .post_studio import (
     export_davinci_csv_markers,
     export_edl_markers,
@@ -215,6 +226,49 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Launch LAN Mobile Touch Companion & Direct Album Saver (binds 0.0.0.0).",
     )
     mob_p.add_argument("--port", type=int, default=8765)
+
+    hdr_p = sub.add_parser(
+        "hdr-merge", help="Safe non-destructive Exposure-Bracketing HDR fusion (-2/0/+2 EV)."
+    )
+    hdr_p.add_argument("images", nargs="+", help="2-5 exposure-bracketed photo paths.")
+    hdr_p.add_argument("-o", "--out", type=str, default="hdr_fused.jpg")
+
+    tl_p = sub.add_parser(
+        "timelapse", help="Intervalometer planner or deflickered animated GIF/WebP compiler."
+    )
+    tl_p.add_argument("images", nargs="*", help="Optional sequence photos to compile.")
+    tl_p.add_argument("--fps", type=int, default=12)
+    tl_p.add_argument("--target-sec", type=float, default=10.0)
+    tl_p.add_argument("--shoot-min", type=float, default=30.0)
+    tl_p.add_argument("--no-deflicker", action="store_true")
+    tl_p.add_argument("-o", "--out", type=str, default="timelapse.gif")
+
+    ff_p = sub.add_parser(
+        "film-frame", help="Non-destructive EXIF gallery/cinema/polaroid photo border renderer."
+    )
+    ff_p.add_argument("image_path", type=str)
+    ff_p.add_argument("--style", type=str, default="gallery_white", choices=list(EXIF_FRAME_STYLES))
+    ff_p.add_argument("--caption", type=str, default="")
+    ff_p.add_argument("-o", "--out", type=str, default="framed_photo.jpg")
+
+    bm_p = sub.add_parser(
+        "button-map", help="Export Sony ZV-E10 Custom Button & MR1/MR2/MR3 setup card PNG."
+    )
+    bm_p.add_argument("--profile", type=str, default="all_round_creator")
+    bm_p.add_argument("-o", "--out", type=str, default="ZVE10_button_map.png")
+
+    ca_p = sub.add_parser(
+        "clip-audit", help="Read-only Sony 4K M01.XML clip session auditor & editing index CSV."
+    )
+    ca_p.add_argument("sd_root", type=str)
+    ca_p.add_argument("--csv-out", type=str, default=None)
+
+    gd_p = sub.add_parser(
+        "guardian", help="Personal SD health check, remaining 4K minutes, or safe backup rollback."
+    )
+    gd_p.add_argument("sd_root", type=str)
+    gd_p.add_argument("--restore", type=str, default=None, help="Backup snapshot name to restore.")
+    gd_p.add_argument("--apply", action="store_true", help="Apply restore (dry-run by default).")
 
     args = parser.parse_args(argv)
 
@@ -535,6 +589,97 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "mobile":
         serve_studio(host="0.0.0.0", port=args.port, open_browser=False)
+        return 0
+
+    if args.cmd == "hdr-merge":
+        fused, meta = fuse_hdr_bracket(args.images)
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        fused.save(out, quality=95)
+        print(
+            json.dumps(
+                {"ok": True, "out_image": str(out.resolve()), **meta},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.cmd == "timelapse":
+        if args.images:
+            _, meta = compile_timelapse_sequence(
+                args.images,
+                args.out,
+                fps=args.fps,
+                deflicker=not args.no_deflicker,
+            )
+            print(
+                json.dumps(
+                    {"ok": True, "out_file": str(Path(args.out).resolve()), **meta},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            plan = plan_timelapse_intervalometer(
+                target_video_sec=args.target_sec,
+                fps=args.fps,
+                shoot_duration_min=args.shoot_min,
+            )
+            print(json.dumps({"ok": True, **plan}, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "film-frame":
+        framed, exif_info = render_exif_gallery_frame(
+            args.image_path, style=args.style, caption=args.caption
+        )
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        framed.save(out, quality=95)
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "out_image": str(out.resolve()),
+                    "style": args.style,
+                    "exif": exif_info,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.cmd == "button-map":
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(render_button_map_card_png(args.profile))
+        print(
+            json.dumps(
+                {"ok": True, "profile": args.profile, "out_png": str(out.resolve())},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    if args.cmd == "clip-audit":
+        rep_c = audit_sony_clip_session(args.sd_root)
+        if args.csv_out:
+            cp = Path(args.csv_out)
+            cp.parent.mkdir(parents=True, exist_ok=True)
+            cp.write_text(rep_c["csv_index"], encoding="utf-8")
+            rep_c["csv_path"] = str(cp.resolve())
+        print(json.dumps(rep_c, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "guardian":
+        if args.restore:
+            res_r = restore_sd_backup(args.sd_root, args.restore, dry_run=not args.apply)
+            print(json.dumps(res_r, ensure_ascii=False, indent=2))
+        else:
+            rep_h = audit_sd_card_health(args.sd_root)
+            print(json.dumps(rep_h, ensure_ascii=False, indent=2))
         return 0
 
     return 0

@@ -1,12 +1,13 @@
 @echo off
 chcp 65001 >nul
 setlocal
-title ZVE10-CreatorOS v2.0 - Foolproof Easy Assistant
+title ZVE10-CreatorOS v4.0 - Foolproof All-in-One Personal Studio
 cd /d "%~dp0"
-echo ====================================================================
-echo   ZVE10-CreatorOS v2.0 (Foolproof Easy Mode + Pro Visual Studio v4)
+echo ========================================================================
+echo   ZVE10-CreatorOS v4.0 (All-in-One Foolproof Personal Edition)
+echo   Zero-Brick · Read-Only SD · Sony ZV-E10 / ZV-E10 II Compatible
 echo   Opening browser automatically at http://127.0.0.1:8765 ...
-echo ====================================================================
+echo ========================================================================
 if exist "%~dp0.venv\Scripts\python.exe" (
     "%~dp0.venv\Scripts\python.exe" -m zve10_creator.cli easy
 ) else (

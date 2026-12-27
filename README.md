@@ -1,10 +1,10 @@
 <div align="center">
 
-# ZVE10-CreatorOS v3.0 (Zero-Brick Safe Roadmap Edition)
+# ZVE10-CreatorOS v4.0 (All-in-One Foolproof Personal Edition)
 
-**The Foolproof 1-Click Creator Assistant, Safe Computational Suite & Pro Studio for Sony ZV-E10 & ZV-E10 II.**
+**The Complete, Zero-Brick, Foolproof All-in-One Creator Suite for Sony ZV-E10 & ZV-E10 II.**
 
-Double-click [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) / [`Launch_ZVE10_CreatorOS.bat`](Launch_ZVE10_CreatorOS.bat) → **Zero-Reflash & Warranty-Safe Architecture** · **Super-Burst Smart Culler + MFNR + Focus Stack** · **7-Mode × 4-Aspect Non-Destructive Double Exposure** · **Simultaneous Dual Histogram + Level HUD** · **Pre-Format SHA-256 SD Backup Verifier** · **Zero-Install Mobile Companion (`/mobile`)** · **3-Step 1-Click SD Install & 6-Tab Pro Studio**.
+Double-click [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) / [`Launch_ZVE10_CreatorOS.bat`](Launch_ZVE10_CreatorOS.bat) → **1-Click SD Pack & ZIP** · **Photo Doctor & 20 Highlight-Safe Looks** · **Super-Burst Culler + MFNR + Focus Stack + Exposure-Bracketing HDR Fusion** · **7×4 Non-Destructive Double Exposure** · **Timelapse Intervalometer & Deflicker Compiler** · **EXIF Gallery/Cinema/Polaroid Frames** · **Custom Button & MR1–MR3 Mapper** · **4K `M01.XML` Clip Auditor** · **SD Health Guardian, Remaining 4K Minutes & Safe Rollback** · **Pre-Format SHA-256 Verifier** · **Zero-Install Mobile Companion (`/mobile`)** · **Portable C99 Safety Modules**.
 
 [![CI](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -69,6 +69,16 @@ Zero camera firmware flashing, zero service-mode USB writes, strictly read-only 
 
 ---
 
+### 5. All-in-One Personal Suite v4.0 (Built for Daily Reliability & Zero-Friction Self-Use)
+- **Exposure-Bracketing HDR Fusion (`hdr-merge`)**: Mertens well-exposedness fusion across 2–5 bracketed shots (`-2 / 0 / +2 EV`) to recover blown skies and backlit shadows without halos.
+- **Timelapse Intervalometer Planner & Deflicker Compiler (`timelapse`)**: Exact ZV-E10 menu interval/shot/storage planner plus offline rolling-median luminance deflickering into animated GIF/WebP.
+- **Non-Destructive EXIF Frame Studio (`film-frame`)**: Reads real Sony EXIF metadata and renders `gallery_white`, `cinema_dark`, or `polaroid_film` borders ready to share.
+- **Custom Button & MR1 / MR2 / MR3 Mapper (`button-map`)**: Phone-ready visual layout cards for C1, Trash, Fn grid, and MR1–MR3 slots + interactive 60-second pre-shoot checklist.
+- **Read-Only 4K `M01.XML` Clip Session Auditor (`clip-audit`)**: Inventories 4K clips, codecs, fps, gamma, duration, Catalyst Browse gyro readiness, and exports an editing index CSV.
+- **Personal SD Health Guardian & 1-Click Rollback (`guardian`)**: Checks SD free space, remaining 4K 100Mbps / 1080p recording minutes, 0-byte broken files, and safely rolls back archived `.zve10_creator_backup/` snapshots with SHA-256 verification (never touches `DCIM/` or `PRIVATE/`).
+
+---
+
 ## 1-Click Pro Studio Toggle (All 6 Power-User Tools Included)
 
 Click **Pro Studio (`🔧 专业工坊`)** in the top bar anytime to unlock the full 6-tab pro workbench:
@@ -113,12 +123,19 @@ zve10-creator mfnr night_01.jpg night_02.jpg night_03.jpg night_04.jpg -o night_
 zve10-creator focus-stack near.jpg far.jpg -o macro_fused.png
 zve10-creator double-exp portrait.jpg city.jpg --mode screen --aspect 3:2 -o double_exp.png
 zve10-creator dual-hud photo.jpg -o dual_hud.png
-zve10-creator mobile --port 8765
+# Personal Suite v4.0 commands (100% read-only on SD media)
+zve10-creator hdr-merge dark.jpg mid.jpg bright.jpg -o hdr_fused.jpg
+zve10-creator timelapse --target-sec 10 --fps 24 --shoot-min 30
+zve10-creator timelapse frame_01.jpg frame_02.jpg frame_03.jpg -o sunset_deflickered.gif
+zve10-creator film-frame photo.jpg --style polaroid_film -o photo_framed.jpg
+zve10-creator button-map --profile all_round_creator -o ZVE10_buttons.png
+zve10-creator clip-audit G:\ --csv-out clips_index.csv
+zve10-creator guardian G:\
 ```
 
 ## Portable C99 HUD Modules (`hud_modules/`)
 
-Clean-room C99 layout modules for `640×480` `RGBA4444` overlays with native `rot180` flip-screen mirroring (`gcc -std=c99 -Wall -Wextra -Werror` verified on every commit): `overlay_prompter.c`, `overlay_level_hist.c`, `overlay_safezone.c`, `overlay_burst_safety.c`, `test_hud_host.c`.
+Clean-room C99 layout modules for `640×480` `RGBA4444` overlays with native `rot180` flip-screen mirroring (`gcc -std=c99 -Wall -Wextra -Werror` verified on every commit): `overlay_prompter.c`, `overlay_level_hist.c`, `overlay_safezone.c`, `overlay_burst_safety.c`, `overlay_timelapse_hdr.c`, `test_hud_host.c`.
 
 ## Safety Architecture
 

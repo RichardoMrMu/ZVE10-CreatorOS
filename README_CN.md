@@ -1,10 +1,10 @@
 <div align="center">
 
-# ZVE10-CreatorOS v3.0（安全增强路线版）
+# ZVE10-CreatorOS v4.0（终极全能傻瓜自用版）
 
-**专为 Sony ZV-E10 一代 / 二代打造的零刷机安全创作助手 + 计算摄影工坊 + 专业工作台：绝不刷固件、零变砖与保修风险、傻瓜 3 秒上手。**
+**专为 Sony ZV-E10 一代 / 二代打造的「一站式傻瓜全能自用工作台」：把日常拍摄、多帧计算摄影、延时去闪烁、EXIF 拍立得边框、按键映射、4K 剪辑索引、SD 健康守护与手机直连全部整合进同一个零刷机安全仓库。**
 
-Windows 双击 [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) 即开 → **超级连拍智能挑片 / 多帧降噪 MFNR / 景深合成** · **7 模式 × 4 画幅无损双重曝光** · **直方图 + 电子水平仪同屏 HUD** · **格式化前 SHA-256 逐文件验真** · **手机免装 App 局域网直存相册 (`/mobile`)** · **3 步一键装 SD 卡 & 6 大专业工坊**。
+Windows 双击 [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) 即开 → **装卡/导卡/SHA-256 验真** · **废片体检 + 20 款胶片** · **超级连拍挑片 / MFNR 降噪 / 景深合成 / 包围曝光 HDR / 双重曝光** · **延时去闪烁 & 间隔计算** · **EXIF 拍立得边框** · **自定义键 & MR1-3 映射卡** · **4K M01.XML 剪辑索引** · **SD 卡健康守护 & 一键安全回滚** · **手机免装直连 (`/mobile`)**。
 
 [![CI](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -67,6 +67,16 @@ Windows 双击 [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜�
 
 ---
 
+### 5. 个人全能自用中心 v4.0（面向长期自用：稳定 · 安全 · 傻瓜全集成）
+- **包围曝光 HDR 融合（`hdr-merge`）**：针对 ZV-E10 8-bit 逆光/大光比痛点，2–5 档曝光（`-2/0/+2 EV`）自动融合高光天空与暗部细节，无白边光晕。
+- **延时摄影间隔计算 & 自动去闪烁合成（`timelapse`）**：一键算好机身「间隔拍摄功能」的间隔秒数、张数与占用空间，并用滚动中值亮度平滑自动消除日落/云层曝光闪烁，离线直出动图。
+- **EXIF 画廊 / 暗黑电影 / 复古拍立得边框（`film-frame`）**：自动读取索尼照片 EXIF（机身/焦段/光圈/快门/ISO）无损生成分享成片。
+- **自定义按键 & MR1/2/3 傻瓜映射卡（`button-map`）**：C1、垃圾桶键、Fn 6 格与 MR1–MR3 档位一次配好，出门不再翻菜单，附出门前 60 秒防呆清单。
+- **4K `M01.XML` 剪辑总览索引（`clip-audit`）**：只读汇总整卡视频编码、帧率、Gamma、时长、Catalyst Browse 陀螺仪就绪状态并导出 CSV。
+- **SD 卡健康守护 & 一键安全回滚（`guardian`）**：实时体检剩余空间、预估 4K 100Mbps/1080p 剩余可录分钟、排查 0 字节异常坏文件，并支持把 `.zve10_creator_backup/` 历史配置带 SHA-256 校验一键回滚（绝不触碰 `DCIM/` / `PRIVATE/`）。
+
+---
+
 ## 右上角一键切换「🔧 专业工坊」（6 大进阶工具全部保留）
 新手日常用「傻瓜模式」3 秒搞定；想深度调色或研究底层，随时点右上角切进 6 大专业工坊：
 - **20 套高光安全胶片 & Log 配方** + 可拖动原图/调色分屏幕布 + 6 维自定义滑块 + 电影截图以图仿色
@@ -109,11 +119,18 @@ zve10-creator mfnr night_01.jpg night_02.jpg night_03.jpg night_04.jpg -o night_
 zve10-creator focus-stack near.jpg far.jpg -o macro_fused.png
 zve10-creator double-exp portrait.jpg street.jpg --mode screen --aspect 3:2 -o double_exp.png
 zve10-creator dual-hud photo.jpg -o dual_hud.png
-zve10-creator mobile --port 8765
+# 个人全能自用 v4.0 命令行工具（全只读、零刷机）
+zve10-creator hdr-merge dark.jpg mid.jpg bright.jpg -o hdr_fused.jpg
+zve10-creator timelapse --target-sec 10 --fps 24 --shoot-min 30
+zve10-creator timelapse frame_01.jpg frame_02.jpg frame_03.jpg -o sunset_deflickered.gif
+zve10-creator film-frame photo.jpg --style polaroid_film -o photo_framed.jpg
+zve10-creator button-map --profile all_round_creator -o ZVE10_按键映射卡.png
+zve10-creator clip-audit G:\ --csv-out clips_index.csv
+zve10-creator guardian G:\
 ```
 
 ## C99 机内 HUD 与安全保护模块（`hud_modules/`）
-净室 C99 实现（`640×480`、`RGBA4444`、`rot180` 翻转屏镜像、连拍缓冲与机身温控/只读安全锁 `overlay_burst_safety.c`），每次提交由 CI 用 `gcc -std=c99 -Wall -Wextra -Werror` 严格编译并运行单测。
+净室 C99 实现（`640×480`、`RGBA4444`、`rot180` 翻转屏镜像、连拍温控安全锁 `overlay_burst_safety.c` 与延时/HDR 低电温控守卫 `overlay_timelapse_hdr.c`），每次提交由 CI 用 `gcc -std=c99 -Wall -Wextra -Werror` 严格编译并运行单测。
 
 ## 开源协议
 [Apache-2.0](LICENSE) © 2026 [RichardoMrMu](https://github.com/RichardoMrMu)

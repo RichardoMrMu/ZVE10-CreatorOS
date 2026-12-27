@@ -21,12 +21,16 @@ from zve10_creator import (
     DOUBLE_EXPOSURE_ASPECTS,
     DOUBLE_EXPOSURE_MODES,
     EASY_GOALS,
+    EXIF_FRAME_STYLES,
+    PERSONAL_BUTTON_PROFILES,
     SONY_ZVE10_PP_RECIPES,
     OverlayFrame,
     __version__,
     analyze_dual_hud,
     analyze_exposure,
     apply_look_to_image,
+    audit_sd_card_health,
+    audit_sony_clip_session,
     build_batch_qc_report,
     build_creator_safezone_zppose,
     build_custom_look,
@@ -35,6 +39,7 @@ from zve10_creator import (
     build_zplook_bundle,
     build_zppose_bundle,
     compile_prompter_zppose,
+    compile_timelapse_sequence,
     compose_double_exposure,
     cull_super_burst,
     detect_sony_sd_cards,
@@ -44,22 +49,29 @@ from zve10_creator import (
     export_look_to_cube,
     export_prompter_srt,
     export_prompter_txt,
+    fuse_hdr_bracket,
     get_signature_looks,
     inspect_zplook_binary,
     inspect_zppose_binary,
     list_mobile_album_items,
+    list_sd_backups,
     match_reference_photo_to_look,
     organize_sony_sd_media,
     parse_cube_to_look,
     parse_sony_sidecar_xml,
+    plan_timelapse_intervalometer,
+    read_exif_summary,
     render_burst_cull_sheet_png,
+    render_button_map_card_png,
     render_camera_cheatcard_png,
     render_dual_hud_preview_png,
+    render_exif_gallery_frame,
     render_false_color_ire,
     render_grade_comparison_png,
     render_lineart_preview_png,
     render_rgb_parade_png,
     render_zebra_overlay,
+    restore_sd_backup,
     rle_decode_2bit,
     rle_encode_2bit,
     safe_resolve_album_file,
@@ -631,7 +643,7 @@ def _make_checker_image(w: int = 160, h: int = 120, cell: int = 8) -> Image.Imag
 
 
 def test_safe_roadmap_v3_burst_mfnr_focus_double_exp_and_dual_hud() -> None:
-    assert __version__ == "3.0.0"
+    assert __version__ == "4.0.0"
 
     # 1. Super-Burst Smart Culler locks onto the sharp frame over blurred frames
     sharp = _make_checker_image()
@@ -871,6 +883,169 @@ def test_safe_roadmap_v3_cli_and_http_api(
         with urllib.request.urlopen(req_vb) as r:
             vb = json.loads(r.read())
             assert vb["ok"] is True and vb["safe_to_format"] is True
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_personal_suite_v4_hdr_timelapse_exif_buttons_clips_and_guardian(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # 1. Exposure-Bracketing HDR Fusion recovers both blown sky and dark shadow
+    w, h = 120, 80
+    under = Image.new("RGB", (w, h), (15, 15, 15))
+    over = Image.new("RGB", (w, h), (252, 252, 252))
+    # Top half bright (sky), bottom half dark (shadow)
+    mid = Image.new("RGB", (w, h), (10, 10, 10))
+    ImageDraw.Draw(mid).rectangle([0, 0, w - 1, h // 2], fill=(252, 252, 252))
+    ImageDraw.Draw(under).rectangle([0, 0, w - 1, h // 2], fill=(135, 140, 150))
+    ImageDraw.Draw(over).rectangle([0, h // 2, w - 1, h - 1], fill=(125, 130, 135))
+    hdr_img, hdr_meta = fuse_hdr_bracket([under, mid, over])
+    assert hdr_img.size == (w, h)
+    assert hdr_meta["frames_fused"] == 3
+    assert hdr_meta["after_highlight_clip_pct"] < hdr_meta["before_highlight_clip_pct"]
+    assert hdr_meta["after_shadow_crush_pct"] < hdr_meta["before_shadow_crush_pct"]
+
+    # 2. Timelapse Intervalometer Planner & Rolling-Median Deflicker Compiler
+    plan = plan_timelapse_intervalometer(target_video_sec=10, fps=24, shoot_duration_min=20)
+    assert plan["total_shots"] == 240 and plan["interval_seconds"] == 5
+    assert len(plan["zve10_menu_steps_zh"]) >= 4
+
+    base_lumas = [120, 185, 95, 122, 180, 98, 120, 124]
+    flicker_frames = [Image.new("RGB", (80, 60), (v, v, v)) for v in base_lumas]
+    gif_out = tmp_path / "tl.gif"
+    gif_bytes, tl_meta = compile_timelapse_sequence(flicker_frames, gif_out, fps=10, deflicker=True)
+    assert gif_bytes[:6] in (b"GIF87a", b"GIF89a") and gif_out.exists()
+    assert tl_meta["flicker_after"] < tl_meta["flicker_before"]
+    assert tl_meta["flicker_reduction_pct"] > 30.0
+
+    # 3. EXIF Gallery / Cinema / Polaroid Frame Studio
+    sample = _make_checker_image(140, 100)
+    exif_info = read_exif_summary(sample)
+    assert "SONY" in exif_info["model"]
+    for st in EXIF_FRAME_STYLES:
+        framed, info = render_exif_gallery_frame(sample, style=st, caption="My ZV-E10 Shot")
+        assert framed.width > sample.width and framed.height > sample.height
+        assert info["shot_line"]
+    with pytest.raises(ValueError):
+        render_exif_gallery_frame(sample, style="nonexistent")
+
+    # 4. Personal Button & MR1/MR2/MR3 Profile Cards
+    assert len(PERSONAL_BUTTON_PROFILES) == 2
+    bcard = render_button_map_card_png("all_round_creator")
+    assert bcard[:8] == b"\x89PNG\r\n\x1a\n"
+
+    # 5. Read-Only 4K M01.XML Clip Session Auditor & SD Guardian + Safe Rollback
+    fake_sd = tmp_path / "SONY_SD"
+    (fake_sd / "DCIM" / "100MSDCF").mkdir(parents=True)
+    (fake_sd / "PRIVATE" / "M4ROOT" / "CLIP").mkdir(parents=True)
+    precious = fake_sd / "DCIM" / "100MSDCF" / "DSC00099.JPG"
+    precious.write_bytes(b"precious-original-photo")
+    (fake_sd / "DCIM" / "100MSDCF" / "BROKEN.JPG").write_bytes(b"")  # 0-byte warning trigger
+    mp4 = fake_sd / "PRIVATE" / "M4ROOT" / "CLIP" / "C0020.MP4"
+    xml = fake_sd / "PRIVATE" / "M4ROOT" / "CLIP" / "C0020M01.XML"
+    mp4.write_bytes(b"mp4-payload-bytes")
+    xml.write_text(
+        '<?xml version="1.0"?><NonRealTimeMeta><CreationDate value="2026-12-27T12:00:00+08:00"/>'
+        '<Duration value="900"/><VideoFormat><VideoFrame videoCodec="AVC_4K" captureFps="29.97p"/>'
+        "</VideoFormat></NonRealTimeMeta>",
+        encoding="utf-8",
+    )
+
+    clip_rep = audit_sony_clip_session(fake_sd)
+    assert clip_rep["clip_count"] == 1 and clip_rep["gyro_xml_ready_count"] == 1
+    assert "C0020.MP4" in clip_rep["csv_index"]
+
+    # Create a real backup via sync_pack_to_sd then verify guardian + rollback
+    (fake_sd / "ZPLOOK").mkdir()
+    (fake_sd / "ZPLOOK" / "OLD.zplook").write_bytes(b"original-old-look")
+    pack = tmp_path / "pack"
+    build_sd_pack(pack, script_text="Test v4 guardian")
+    sync_res = sync_pack_to_sd(pack, fake_sd, dry_run=False)
+    assert sync_res["ok"] is True
+
+    health = audit_sd_card_health(fake_sd)
+    assert health["ok"] is True and health["readonly_on_sd"] is True
+    assert len(health["zero_byte_files"]) == 1
+    assert len(health["backup_snapshots"]) == 1
+    snap_name = list_sd_backups(fake_sd)[0]["backup_name"]
+
+    # Path traversal MUST be rejected on restore
+    with pytest.raises(ValueError):
+        restore_sd_backup(fake_sd, "../escape", dry_run=False)
+
+    # Dry-run restores nothing; --apply restores OLD.zplook and NEVER touches DCIM
+    (fake_sd / "ZPLOOK" / "OLD.zplook").write_bytes(b"overwritten")
+    dry_r = restore_sd_backup(fake_sd, snap_name, dry_run=True)
+    assert dry_r["dry_run"] is True
+    assert (fake_sd / "ZPLOOK" / "OLD.zplook").read_bytes() == b"overwritten"
+    app_r = restore_sd_backup(fake_sd, snap_name, dry_run=False)
+    assert app_r["dcim_private_untouched"] is True
+    assert (fake_sd / "ZPLOOK" / "OLD.zplook").read_bytes() == b"original-old-look"
+    assert precious.read_bytes() == b"precious-original-photo"
+
+    # 6. CLI subcommands: hdr-merge, timelapse, film-frame, button-map, clip-audit, guardian
+    p1 = tmp_path / "u.png"
+    p2 = tmp_path / "o.png"
+    under.save(p1)
+    over.save(p2)
+    assert main(["hdr-merge", str(p1), str(p2), "-o", str(tmp_path / "h.png")]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert main(["timelapse", "--target-sec", "8", "--fps", "24", "--shoot-min", "16"]) == 0
+    assert json.loads(capsys.readouterr().out)["total_shots"] == 192
+    assert main(["timelapse", str(p1), str(p2), "-o", str(tmp_path / "cli_tl.gif")]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert (
+        main(["film-frame", str(p1), "--style", "cinema_dark", "-o", str(tmp_path / "ff.png")]) == 0
+    )
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert (
+        main(["button-map", "--profile", "street_photo_fast", "-o", str(tmp_path / "bm.png")]) == 0
+    )
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert main(["clip-audit", str(fake_sd), "--csv-out", str(tmp_path / "clips.csv")]) == 0
+    assert json.loads(capsys.readouterr().out)["clip_count"] == 1
+    assert main(["guardian", str(fake_sd)]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+
+    # 7. HTTP v4.0 endpoints roundtrip
+    srv = HTTPServer(("127.0.0.1", 0), StudioHandler)
+    port = srv.server_address[1]
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        with urllib.request.urlopen(f"{base}/api/personal/button-profiles") as r:
+            assert len(json.loads(r.read())) == 2
+        with urllib.request.urlopen(
+            f"{base}/api/personal/button-map.png?profile=all_round_creator"
+        ) as r:
+            assert r.read()[:8] == b"\x89PNG\r\n\x1a\n"
+
+        for ep, body, key in [
+            ("/api/personal/hdr-merge", {"sample": "portrait"}, "result_png_b64"),
+            (
+                "/api/personal/timelapse-plan",
+                {"target_video_sec": 10, "fps": 24, "shoot_duration_min": 30},
+                "total_shots",
+            ),
+            ("/api/personal/timelapse-compile", {"sample": "street", "fps": 8}, "gif_b64"),
+            (
+                "/api/personal/exif-frame",
+                {"sample": "portrait", "style": "polaroid_film"},
+                "result_png_b64",
+            ),
+            ("/api/personal/sd-health", {"sd_root": str(fake_sd)}, "health_score"),
+            ("/api/personal/clip-audit", {"sd_root": str(fake_sd)}, "clip_count"),
+        ]:
+            req = urllib.request.Request(
+                f"{base}{ep}",
+                data=json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req) as r:
+                res = json.loads(r.read())
+                assert res["ok"] is True and res[key] is not None
     finally:
         srv.shutdown()
         srv.server_close()
