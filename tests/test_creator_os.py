@@ -649,7 +649,7 @@ def _make_checker_image(w: int = 160, h: int = 120, cell: int = 8) -> Image.Imag
 
 
 def test_safe_roadmap_v3_burst_mfnr_focus_double_exp_and_dual_hud() -> None:
-    assert __version__ == "4.1.0"
+    assert __version__ == "4.2.0"
 
     # 1. Super-Burst Smart Culler locks onto the sharp frame over blurred frames
     sharp = _make_checker_image()
@@ -1180,3 +1180,34 @@ def test_v41_server_reliability_concurrency_bad_json_port_fallback_and_rollback(
         if fallback_srv is not None:
             fallback_srv.server_close()
         blocker.close()
+
+
+def test_v42_github_pages_zero_install_web_studio() -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    web_html_path = repo_root / "docs" / "index.html"
+    pages_wf_path = repo_root / ".github" / "workflows" / "pages.yml"
+    assert web_html_path.is_file()
+    assert pages_wf_path.is_file()
+
+    html_text = web_html_path.read_text(encoding="utf-8")
+    # Verify all 4 tabs, 4 Sony camera profiles, 20 film looks, .cube/.srt/.edl/.zip exporters
+    for required in (
+        "tab-doctor",
+        "tab-cheatcard",
+        "tab-prompter",
+        "tab-sdpack",
+        "Sony ZV-E10",
+        "Sony ZV-E10 II",
+        "Sony A6700",
+        "Sony A7C II",
+        "LUT_3D_SIZE",
+        "ZPLOOK01",
+        "ZPPOS01",
+        "MANIFEST.sha256",
+        "vlog_subtitles.srt",
+        "vlog_markers.edl",
+        "ZVE10_SD_Starter_Pack",
+    ):
+        assert required in html_text
+    for lk in get_signature_looks():
+        assert lk.look_id in html_text

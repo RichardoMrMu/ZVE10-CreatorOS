@@ -1,11 +1,15 @@
 <div align="center">
 
-# ZVE10-CreatorOS v4.1（稳定全能傻瓜自用版）
+# ZVE10-CreatorOS v4.2（免安装在线网页工作台 + 全能傻瓜自用版）
 
-**专为 Sony ZV-E10 一代 / 二代打造的「一站式傻瓜全能自用工作台」：把日常拍摄、多帧计算摄影、延时去闪烁、EXIF 拍立得边框、按键映射、4K 剪辑索引、SD 健康守护与手机直连全部整合进同一个零刷机安全仓库。**
+**专为 Sony ZV-E10 / ZV-E10 II / A6700 / A7C II 打造的「免安装纯网页工作台 + 一站式零刷机全能套件」：点开网页即用，100% 本地浏览器运算（照片绝不上传服务器）。**
 
-Windows 双击 [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) 即开 → **装卡/导卡/SHA-256 验真** · **废片体检 + 20 款胶片** · **超级连拍挑片 / MFNR 降噪 / 景深合成 / 包围曝光 HDR / 双重曝光** · **延时去闪烁 & 间隔计算** · **EXIF 拍立得边框** · **自定义键 & MR1-3 映射卡** · **4K M01.XML 剪辑索引** · **SD 卡健康守护 & 一键安全回滚** · **手机免装直连 (`/mobile`)**。
+### 🌐 [点此直接打开免安装在线网页版 / Launch Live Web Studio (Zero Install)](https://richardomrmu.github.io/ZVE10-CreatorOS/)
+**无需安装 Python、手机电脑点开即用**：拖照片秒出 0–100 曝光体检 & 20 款防过曝胶片色直出高清大图 · 一键导出剪映/达芬奇/机身 `.cube` 3D LUT · 一键保存四大索尼机身「手机参数抄作业卡」竖图 · 翻转屏镜像全屏提词器直出 `.srt` 字幕 · 网页一键打包 `ZVE10_SD_Starter_Pack.zip`！
 
+Windows 桌面完整版双击 [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) 即开 → **装卡/导卡/SHA-256 验真** · **废片体检 + 20 款胶片** · **超级连拍挑片 / MFNR 降噪 / 景深合成 / 包围曝光 HDR / 双重曝光** · **延时去闪烁 & 间隔计算** · **EXIF 拍立得边框** · **自定义键 & MR1-3 映射卡** · **4K M01.XML 剪辑索引** · **SD 卡健康守护 & 一键安全回滚** · **手机免装直连 (`/mobile`)**。
+
+[![Live Web Studio](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E7%BD%91%E9%A1%B5%E7%89%88-%E5%85%8D%E5%AE%89%E8%A3%85%E7%9B%B4%E5%BC%80-ff6b2b?logo=githubpages&logoColor=white)](https://richardomrmu.github.io/ZVE10-CreatorOS/)
 [![CI](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![C99 HUD](https://img.shields.io/badge/C99%20HUD-640x480%20RGBA4444-ffaa00)](#c99-机内-hud-模块)
@@ -94,7 +98,8 @@ Windows 双击 [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜�
 
 ## 最快上手方式
 
-- **方式一（不装任何软件，最快）**：直接到 [GitHub Releases](https://github.com/RichardoMrMu/ZVE10-CreatorOS/releases/latest) 下载开箱即用的 `ZVE10_CreatorOS_v2_SD.zip`（解压拷到 SD 卡根目录）和手机抄作业卡图片！
+- **方式零（🌐 免安装在线网页版，手机/电脑点开即用，最推荐！）**：直接点击打开 **[ZVE10-CreatorOS 在线工作台 (`richardomrmu.github.io/ZVE10-CreatorOS`)](https://richardomrmu.github.io/ZVE10-CreatorOS/)** —— 无需装 Python，100% 本地浏览器离线级运算（照片绝不离开你的设备），原生适配 **ZV-E10 / ZV-E10 II / A6700 / A7C II**，支持照片体检 + 20 款防过曝胶片直出大图、导出 `.cube` 3D LUT、生成手机参数抄作业卡 PNG、全屏镜像提词导出剪映 `.srt` 字幕，以及一键打包 `ZVE10_SD_Starter_Pack.zip`！
+- **方式一（直接下载预编译装机包）**：直接到 [GitHub Releases](https://github.com/RichardoMrMu/ZVE10-CreatorOS/releases/latest) 下载开箱即用的 `ZVE10_CreatorOS_v4.2_SD.zip`（解压拷到 SD 卡根目录）和高清手机抄作业卡图片！
 - **方式二（Windows 双击打开傻瓜助手）**：克隆仓库安装后，双击 [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) 即可自动打开浏览器进入傻瓜模式：
 
 ```bash

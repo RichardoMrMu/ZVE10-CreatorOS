@@ -1,0 +1,3120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>ZVE10-CreatorOS v4.2 — 免安装在线创作工坊 | Zero-Install Live Web Studio</title>
+  <meta name="description" content="100% Pure-Browser Zero-Install Creator Web Studio for Sony ZV-E10, ZV-E10 II, A6700 & A7C II: Drag & Drop Photo Doctor, 20 Highlight-Safe Film Looks, .cube 3D LUT Exporter, Phone Cheat Card PNG, Flip-Screen Mirror Teleprompter (.srt/.edl) & 1-Click SD Starter Pack .zip." />
+  <style>
+    :root {
+      --bg: #0a0d14;
+      --bg-elev: #121723;
+      --bg-card: #161d2c;
+      --bg-input: #0e131e;
+      --border: #263148;
+      --border-hi: #3b4c6e;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #ff6b2b;
+      --accent-hover: #ff824a;
+      --accent-soft: rgba(255, 107, 43, 0.14);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 14px;
+      --shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 15% 0%, #172036 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.55;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top Sticky Studio Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: rgba(10, 13, 20, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #ff6b2b, #ff9f43);
+      color: #0b0e14;
+      font-weight: 900;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: -0.5px;
+      box-shadow: 0 4px 14px rgba(255, 107, 43, 0.35);
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .pill-green { background: var(--green-soft); color: #34d399; border-color: rgba(16,185,129,0.3); }
+    .pill-accent { background: var(--accent-soft); color: #ff8f5e; border-color: rgba(255,107,43,0.32); }
+    .pill-cyan { background: var(--cyan-soft); color: #7dd3fc; border-color: rgba(56,189,248,0.3); }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    select, input[type="text"], textarea {
+      background: var(--bg-input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-family: var(--font);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--accent); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--border-hi); background: #1d2639; transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn-primary {
+      background: linear-gradient(135deg, #ff6b2b, #f97316);
+      color: #fff;
+      border-color: #ff824a;
+      box-shadow: 0 6px 18px rgba(255, 107, 43, 0.28);
+    }
+    .btn-primary:hover { background: linear-gradient(135deg, #ff7d45, #fb923c); border-color: #ffa073; }
+    .btn-green {
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #fff;
+      border-color: #34d399;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.24);
+    }
+    .btn-green:hover { background: linear-gradient(135deg, #10b981, #34d399); }
+    .btn-cyan {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    .btn-cyan:hover { background: rgba(56, 189, 248, 0.24); }
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+
+    /* Container & Navigation Tabs */
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 18px 20px 56px;
+    }
+    .hero-strip {
+      background: linear-gradient(135deg, rgba(255,107,43,0.11), rgba(56,189,248,0.07));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .hero-strip p { font-size: 13px; color: #cbd5e1; }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 860px) {
+      .tabs { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 480px) {
+      .tabs { grid-template-columns: 1fr; }
+    }
+    .tab-btn {
+      text-align: left;
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .tab-btn:hover { border-color: var(--border-hi); background: var(--bg-card); }
+    .tab-btn.active {
+      background: linear-gradient(145deg, rgba(255,107,43,0.18), rgba(22,29,44,0.96));
+      border-color: var(--accent);
+      box-shadow: 0 8px 22px rgba(255, 107, 43, 0.16);
+    }
+    .tab-title { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+    .tab-desc { font-size: 11.5px; color: var(--muted); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Layout Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .card + .card { margin-top: 16px; }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 13px;
+    }
+    .card-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+
+    /* Dropzone & Split Monitor */
+    .drop-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border: 1.5px dashed var(--border-hi);
+      border-radius: 12px;
+      background: rgba(14, 19, 30, 0.7);
+      margin-bottom: 12px;
+      transition: all 0.15s;
+    }
+    .drop-bar.dragover {
+      border-color: var(--accent);
+      background: rgba(255, 107, 43, 0.12);
+    }
+    .sample-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    .monitor-wrap {
+      position: relative;
+      width: 100%;
+      background: #06080d;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      user-select: none;
+      touch-action: none;
+    }
+    .monitor-wrap canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 540px;
+      object-fit: contain;
+    }
+    .monitor-badges {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .m-tag {
+      background: rgba(10, 13, 20, 0.78);
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 4px 9px;
+      border-radius: 7px;
+      backdrop-filter: blur(6px);
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .slider-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    input[type="range"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Dual Scope HUD (Histogram + Horizon) */
+    .hud-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    @media (max-width: 620px) {
+      .hud-grid { grid-template-columns: 1fr; }
+    }
+    .scope-box {
+      background: #0a0e17;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+    }
+    .scope-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-family: var(--mono);
+    }
+    .scope-box canvas {
+      width: 100%;
+      height: 92px;
+      display: block;
+    }
+
+    /* Doctor Score Card */
+    .score-banner {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 13px 15px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .score-ring {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 21px;
+      flex-shrink: 0;
+      border: 3px solid var(--green);
+      background: rgba(16, 185, 129, 0.1);
+      color: #34d399;
+    }
+    .score-ring span { font-size: 9px; font-weight: 700; text-transform: uppercase; opacity: 0.85; }
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .metric-tile {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .metric-val { font-size: 15px; font-weight: 800; font-family: var(--mono); }
+    .metric-lbl { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .tips-list {
+      list-style: none;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tips-list li {
+      background: rgba(255,255,255,0.03);
+      padding: 7px 10px;
+      border-radius: 8px;
+      border-left: 3px solid var(--accent);
+    }
+
+    /* 20 Film Looks Grid */
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .looks-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      max-height: 390px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    @media (max-width: 520px) {
+      .looks-grid { grid-template-columns: 1fr; }
+    }
+    .look-item {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.14s;
+      text-align: left;
+    }
+    .look-item:hover { border-color: var(--border-hi); background: #151d2e; }
+    .look-item.active {
+      border-color: var(--accent);
+      background: rgba(255, 107, 43, 0.14);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .look-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .look-name { font-size: 12.5px; font-weight: 800; color: var(--text); }
+    .look-code {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.07);
+      color: #cbd5e1;
+    }
+    .look-desc { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.35; }
+
+    .export-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    @media (max-width: 520px) {
+      .export-actions { grid-template-columns: 1fr; }
+    }
+
+    /* Tab 2 Cheat Card */
+    .goal-cards {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 9px;
+      margin: 12px 0;
+    }
+    .goal-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 11px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s;
+    }
+    .goal-btn:hover { border-color: var(--border-hi); }
+    .goal-btn.active {
+      border-color: var(--accent);
+      background: rgba(255, 107, 43, 0.14);
+    }
+    .goal-icon { font-size: 24px; }
+    .cheat-preview-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .cheat-preview-box canvas {
+      width: 100%;
+      max-width: 400px;
+      height: auto;
+      border-radius: 16px;
+      border: 1px solid var(--border-hi);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Tab 3 Teleprompter */
+    .prompter-stage {
+      position: relative;
+      background: #04060a;
+      border: 2px solid var(--border-hi);
+      border-radius: 14px;
+      height: 410px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .prompter-stage:fullscreen, .prompter-stage.pseudo-fs {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 9999;
+      border-radius: 0;
+      border: none;
+    }
+    .prompter-eyeline {
+      position: absolute;
+      top: 26%;
+      left: 0;
+      right: 0;
+      height: 88px;
+      background: rgba(255, 107, 43, 0.08);
+      border-top: 1.5px dashed rgba(255, 107, 43, 0.55);
+      border-bottom: 1.5px dashed rgba(255, 107, 43, 0.55);
+      pointer-events: none;
+      z-index: 4;
+    }
+    .prompter-eyeline::before {
+      content: "▶ LENS EYE-LINE · 视线盯住此高亮区读词";
+      position: absolute;
+      top: -20px;
+      left: 14px;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #ff8f5e;
+      letter-spacing: 0.5px;
+    }
+    .prompter-safezone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(56%, 340px);
+      border-left: 1.5px dotted rgba(56, 189, 248, 0.55);
+      border-right: 1.5px dotted rgba(56, 189, 248, 0.55);
+      pointer-events: none;
+      z-index: 3;
+    }
+    .prompter-scroll-viewport {
+      flex: 1;
+      overflow-y: auto;
+      padding: 130px 32px 240px;
+      scrollbar-width: none;
+    }
+    .prompter-scroll-viewport::-webkit-scrollbar { display: none; }
+    .prompter-content {
+      max-width: 780px;
+      margin: 0 auto;
+      font-weight: 800;
+      line-height: 1.55;
+      color: #f8fafc;
+      text-align: center;
+      transition: transform 0.2s ease;
+      white-space: pre-wrap;
+    }
+    .prompter-hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 16px;
+      background: rgba(12, 16, 25, 0.94);
+      border-top: 1px solid var(--border);
+      z-index: 6;
+    }
+
+    /* Tab 4 SD Starter Pack Table */
+    .manifest-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-family: var(--mono);
+      margin-top: 10px;
+    }
+    .manifest-table th, .manifest-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .manifest-table th { color: var(--muted); font-weight: 700; background: var(--bg-input); }
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 10000;
+      background: #111827;
+      color: #f8fafc;
+      border: 1px solid var(--green);
+      border-left: 4px solid var(--green);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 14px 32px rgba(0,0,0,0.5);
+      display: none;
+    }
+    footer {
+      text-align: center;
+      padding: 24px 16px 38px;
+      color: var(--muted);
+      font-size: 12px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">ZV</div>
+        <div>
+          <div class="brand-title">
+            <span data-i18n="appTitle">ZVE10-CreatorOS 免安装在线工作台</span>
+            <span class="pill pill-accent">v4.2 Live Web</span>
+          </div>
+          <div class="brand-sub">
+            <span class="pill pill-green" data-i18n="privacyBadge">🔒 100% 本地浏览器运算 · 照片绝不上传服务器</span>
+            <span class="pill pill-cyan" data-i18n="zeroBrickBadge">🛡️ 零刷机 · 原片零改动 · 手机电脑即点即用</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <label for="globalBodySelect" style="font-size:12px;color:var(--muted);font-weight:700;" data-i18n="cameraBodyLabel">机身型号：</label>
+        <select id="globalBodySelect" aria-label="Sony Camera Profile">
+          <option value="zve10">Sony ZV-E10 (1st Gen · 8-bit 4K)</option>
+          <option value="zve10m2">Sony ZV-E10 II (10-bit 4:2:2 · LUT)</option>
+          <option value="a6700">Sony A6700 (APS-C IBIS · 4K120)</option>
+          <option value="a7cm2">Sony A7C II (Full-Frame · 33MP)</option>
+        </select>
+        <button class="btn btn-sm btn-cyan" id="langToggleBtn" type="button">🌐 English</button>
+        <a class="btn btn-sm" href="https://github.com/RichardoMrMu/ZVE10-CreatorOS" target="_blank" rel="noopener">⭐ GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="hero-strip">
+      <p data-i18n="heroSummary">
+        ✨ <strong>无需安装 Python、无需配置环境</strong>：专为索尼微单创作者打造的纯网页端工具箱——拖照片秒出曝光体检与 20 款防过曝胶片色、一键导出剪映/达芬奇/机身 <code>.cube</code> LUT、保存手机参数抄作业卡、翻转屏镜像提词直出 <code>.srt</code> 字幕、一键打包 SD 卡新手装机包！
+      </p>
+      <a class="btn btn-sm" href="https://github.com/RichardoMrMu/ZVE10-CreatorOS/releases/latest" target="_blank" rel="noopener" data-i18n="downloadDesktopBtn">📦 下载完整桌面版 / Releases</a>
+    </div>
+
+    <!-- 4 Studio Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="tab-doctor" type="button">
+        <div class="tab-title">🩺 <span data-i18n="tab1Title">照片体检 + 20 款防过曝胶片</span></div>
+        <div class="tab-desc" data-i18n="tab1Desc">0-100 曝光打分 · 分屏对比 · 原图直出 JPG & .cube LUT</div>
+      </button>
+      <button class="tab-btn" data-tab="tab-cheatcard" type="button">
+        <div class="tab-title">📱 <span data-i18n="tab2Title">手机参数抄作业卡生成</span></div>
+        <div class="tab-desc" data-i18n="tab2Desc">适配 ZV-E10 / 二代 / A6700 / A7C II 竖版高清 PNG</div>
+      </button>
+      <button class="tab-btn" data-tab="tab-prompter" type="button">
+        <div class="tab-title">📜 <span data-i18n="tab3Title">翻转屏镜像提词 & .srt 字幕</span></div>
+        <div class="tab-desc" data-i18n="tab3Desc">全屏大字镜像 · 空格暂停 · 一键导出剪映 .srt / .edl</div>
+      </button>
+      <button class="tab-btn" data-tab="tab-sdpack" type="button">
+        <div class="tab-title">📦 <span data-i18n="tab4Title">一键打包 SD 卡装机 .zip</span></div>
+        <div class="tab-desc" data-i18n="tab4Desc">纯网页生成 LUT + 安全区 + 提词字幕 + SHA-256 校验包</div>
+      </button>
+    </nav>
+
+    <!-- ================= TAB 1: PHOTO DOCTOR & 20 FILM LOOKS ================= -->
+    <section id="tab-doctor" class="tab-panel active">
+      <div class="grid-2">
+        <!-- Left Monitor Column -->
+        <div class="card">
+          <div class="drop-bar" id="photoDropZone">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="uploadPhotoBtn" type="button" data-i18n="uploadPhotoBtn">📂 拖入或选择你的照片 (JPG/PNG)</button>
+              <input type="file" id="photoFileInput" accept="image/jpeg,image/png,image/webp" hidden />
+              <span id="photoMetaLabel" style="font-size:12px;color:var(--muted);font-family:var(--mono);">1280×854 · Sample</span>
+            </div>
+            <div class="sample-group">
+              <span style="font-size:11.5px;color:var(--muted);" data-i18n="sampleLabel">内置样片：</span>
+              <button class="btn btn-sm" data-sample="portrait" type="button" data-i18n="samplePortrait">👩 暖阳人像</button>
+              <button class="btn btn-sm" data-sample="street" type="button" data-i18n="sampleStreet">🌆 雨夜霓虹</button>
+              <button class="btn btn-sm" data-sample="daylight" type="button" data-i18n="sampleDaylight">🏔️ 晴空逆光</button>
+            </div>
+          </div>
+
+          <div class="monitor-wrap" id="monitorWrap">
+            <canvas id="previewCanvas" width="960" height="640"></canvas>
+            <div class="monitor-badges">
+              <span class="m-tag" id="badgeBefore">◀ 原片 BEFORE</span>
+              <span class="m-tag" id="badgeAfter" style="color:#ff9f68;">调色后 AFTER ▶</span>
+            </div>
+          </div>
+
+          <div class="toolbar-row">
+            <div class="slider-inline">
+              <span data-i18n="splitLabel">↔ 分屏对比幕布</span>
+              <input type="range" id="splitSlider" min="0" max="100" value="50" style="width:110px;" />
+              <span id="splitVal" style="font-family:var(--mono);width:34px;">50%</span>
+            </div>
+            <div class="slider-inline">
+              <span data-i18n="intensityLabel">🎨 滤镜浓度</span>
+              <input type="range" id="strengthSlider" min="0" max="100" value="100" style="width:105px;" />
+              <span id="strengthVal" style="font-family:var(--mono);width:38px;">100%</span>
+            </div>
+            <div class="slider-inline">
+              <span data-i18n="scopeModeLabel">监看辅助：</span>
+              <select id="scopeModeSelect" style="padding:5px 8px;font-size:12px;">
+                <option value="normal" data-i18n="scopeNormal">标准画面 (Normal)</option>
+                <option value="zebra" data-i18n="scopeZebra">斑马纹 95+ (Zebra)</option>
+                <option value="falsecolor" data-i18n="scopeFalseColor">IRE 伪色曝光图</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Dual Scope HUD: 32-Bin Luma/RGB Histogram + Electronic Horizon Level -->
+          <div class="hud-grid">
+            <div class="scope-box">
+              <div class="scope-label">
+                <span data-i18n="histTitle">32-BIN LUMA + RGB HISTOGRAM</span>
+                <span id="histClipBadge" style="color:#34d399;">CLIP 0.0%</span>
+              </div>
+              <canvas id="histCanvas" width="380" height="100"></canvas>
+            </div>
+            <div class="scope-box">
+              <div class="scope-label">
+                <span data-i18n="horizonTitle">ELECTRONIC HORIZON HUD</span>
+                <span>
+                  <input type="range" id="tiltSlider" min="-15" max="15" step="0.5" value="0" style="width:70px;vertical-align:middle;" title="Simulate camera roll angle" />
+                  <span id="tiltLabel">0.0°</span>
+                </span>
+              </div>
+              <canvas id="horizonCanvas" width="300" height="100"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Doctor & 20 Looks Column -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🩺 <span data-i18n="doctorCardTitle">AI 零术语曝光体检 & 智能配片</span></div>
+              <span class="pill pill-green" id="activeBodyPill">Sony ZV-E10</span>
+            </div>
+
+            <div class="score-banner">
+              <div class="score-ring" id="healthScoreRing">
+                <div id="healthScoreNum">94</div>
+                <span>SCORE</span>
+              </div>
+              <div>
+                <div id="doctorHeadline" style="font-size:14px;font-weight:800;margin-bottom:3px;">曝光均衡健康，可直接套胶片色出片！</div>
+                <div id="doctorSubline" style="font-size:12px;color:var(--muted);">智能匹配当前画面光比与肤色区间，自动启用高光软肩保护</div>
+              </div>
+            </div>
+
+            <div class="metrics-row">
+              <div class="metric-tile">
+                <div class="metric-val" id="mMeanIre">48.2</div>
+                <div class="metric-lbl" data-i18n="mMeanLbl">平均亮度 IRE</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-val" id="mClipPct" style="color:#34d399;">0.2%</div>
+                <div class="metric-lbl" data-i18n="mClipLbl">高光溢出 ≥96</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-val" id="mCrushPct">1.4%</div>
+                <div class="metric-lbl" data-i18n="mCrushLbl">死黑暗部 &lt;5</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-val" id="mSkinPct" style="color:#f472b6;">16.8%</div>
+                <div class="metric-lbl" data-i18n="mSkinLbl">黄金肤色带</div>
+              </div>
+            </div>
+
+            <ul class="tips-list" id="doctorTipsList"></ul>
+
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:11.5px;color:var(--muted);font-weight:700;" data-i18n="autoRecommendLbl">✨ 智能推荐最佳 3 款：</span>
+              <div id="top3Pills" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🎞️ <span data-i18n="looksCardTitle">20 款高光安全胶片 & Log 还原配方</span></div>
+              <span class="pill pill-accent" id="currentLookBadge">PT400</span>
+            </div>
+
+            <div class="filter-pills" id="lookCategoryBar">
+              <button class="btn btn-sm btn-cyan" data-cat="all" type="button" data-i18n="catAll">全部 (20)</button>
+              <button class="btn btn-sm" data-cat="skin" type="button" data-i18n="catSkin">人像/口播</button>
+              <button class="btn btn-sm" data-cat="street" type="button" data-i18n="catStreet">扫街胶片</button>
+              <button class="btn btn-sm" data-cat="cinema" type="button" data-i18n="catCinema">夜景/电影</button>
+              <button class="btn btn-sm" data-cat="log" type="button" data-i18n="catLog">S-Log/HLG</button>
+              <button class="btn btn-sm" data-cat="mono" type="button" data-i18n="catMono">纯净黑白</button>
+            </div>
+
+            <div class="looks-grid" id="looksGrid"></div>
+
+            <div class="export-actions">
+              <button class="btn btn-primary" id="downloadJpgBtn" type="button" data-i18n="downloadJpgBtn">💾 下载原尺寸高清调色 JPG</button>
+              <button class="btn btn-green" id="downloadCubeBtn" type="button" data-i18n="downloadCubeBtn">🎞️ 导出当前 .cube 3D LUT</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: PHONE COPY-SETTINGS CHEAT CARD ================= -->
+    <section id="tab-cheatcard" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📱 <span data-i18n="cheatSetupTitle">选择你的索尼机身 + 今天拍什么</span></div>
+            <span class="pill pill-cyan" data-i18n="cheatResBadge">1080×1920 手机全屏高清竖图</span>
+          </div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:12px;" data-i18n="cheatIntro">
+            不用背复杂的微单说明书！选好机身型号与场景，右侧实时生成高清手机壁纸级「抄作业卡」，存进手机相册出门照着拧就行。
+          </p>
+
+          <div style="margin-bottom:14px;">
+            <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px;" data-i18n="pickCameraBody">1. 选择索尼机身 (自动匹配专属菜单路径 & Log 基准 ISO)：</label>
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;" id="cheatBodyButtons">
+              <button class="btn btn-cyan" data-body="zve10" type="button">Sony ZV-E10 (一代)</button>
+              <button class="btn" data-body="zve10m2" type="button">Sony ZV-E10 II (二代)</button>
+              <button class="btn" data-body="a6700" type="button">Sony A6700</button>
+              <button class="btn" data-body="a7cm2" type="button">Sony A7C II (全画幅)</button>
+            </div>
+          </div>
+
+          <div>
+            <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px;" data-i18n="pickScenario">2. 选择拍摄场景：</label>
+            <div class="goal-cards" id="cheatGoalCards"></div>
+          </div>
+
+          <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-primary" id="downloadCheatPngBtn" type="button" style="flex:1;" data-i18n="downloadCheatBtn">📲 一键保存高清手机抄作业卡 (.PNG)</button>
+          </div>
+        </div>
+
+        <div class="card cheat-preview-box">
+          <canvas id="cheatCanvas" width="1080" height="1920"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: FLIP-SCREEN TELEPROMPTER & .SRT ================= -->
+    <section id="tab-prompter" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">✍️ <span data-i18n="scriptEditorTitle">贴入口播台词（自动分句 + 时间轴字幕）</span></div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" id="loadSampleScript1" type="button" data-i18n="sampleScriptVlog">🎙️ 口播模板</button>
+              <button class="btn btn-sm" id="loadSampleScript2" type="button" data-i18n="sampleScriptUnbox">📦 开箱模板</button>
+            </div>
+          </div>
+
+          <textarea id="prompterInput" rows="10" style="width:100%;line-height:1.6;resize:vertical;margin-bottom:12px;"></textarea>
+
+          <div class="toolbar-row" style="margin-bottom:14px;">
+            <div class="slider-inline">
+              <span data-i18n="wpmLabel">⚡ 语速 (字/分)</span>
+              <input type="range" id="wpmSlider" min="110" max="340" value="210" style="width:110px;" />
+              <span id="wpmVal" style="font-family:var(--mono);">210</span>
+            </div>
+            <div class="slider-inline">
+              <span data-i18n="fontSizeLabel">🔠 字号</span>
+              <input type="range" id="fontSizeSlider" min="26" max="68" value="40" style="width:100px;" />
+              <span id="fontSizeVal" style="font-family:var(--mono);">40px</span>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+            <button class="btn btn-sm" id="toggleMirrorHBtn" type="button" data-i18n="mirrorHBtn">↔ 水平镜像 (分光提词镜): 关</button>
+            <button class="btn btn-sm" id="toggleFlip180Btn" type="button" data-i18n="flip180Btn">🔄 180° 倒置翻转: 关</button>
+            <button class="btn btn-sm btn-cyan" id="toggleSafezoneBtn" type="button" data-i18n="safezoneToggleBtn">📱 9:16 竖屏安全区框: 开</button>
+          </div>
+
+          <div id="prompterStatsBar" style="padding:10px 13px;background:var(--bg-input);border:1px solid var(--border);border-radius:10px;font-size:12.5px;color:#cbd5e1;margin-bottom:14px;"></div>
+
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+            <button class="btn btn-primary" id="fullscreenPrompterBtn" type="button" data-i18n="launchFullscreenBtn">🖥️ 全屏大字提词</button>
+            <button class="btn btn-green" id="downloadSrtBtn" type="button" data-i18n="downloadSrtBtn">📝 导出剪映 .SRT</button>
+            <button class="btn" id="downloadEdlBtn" type="button" data-i18n="downloadEdlBtn">🎬 导出达芬奇 .EDL</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="prompter-stage" id="prompterStage">
+            <div class="prompter-eyeline"></div>
+            <div class="prompter-safezone" id="prompterSafezoneGuide"></div>
+            <div class="prompter-scroll-viewport" id="prompterViewport">
+              <div class="prompter-content" id="prompterContent" style="font-size:40px;"></div>
+            </div>
+            <div class="prompter-hud-bar">
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button class="btn btn-primary btn-sm" id="prompterPlayBtn" type="button" data-i18n="playBtn">▶ 开始滚动 (Space)</button>
+                <button class="btn btn-sm" id="prompterResetBtn" type="button" data-i18n="resetBtn">⏮ 回到开头</button>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span style="font-size:11.5px;color:var(--muted);" data-i18n="prompterShortcutHint">快捷键: 空格暂停 · ↑↓调速 · Esc退出</span>
+                <button class="btn btn-sm" id="prompterExitFsBtn" type="button" style="display:none;">✖ Exit</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: 1-CLICK SD STARTER PACK .ZIP BUILDER ================= -->
+    <section id="tab-sdpack" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📦 <span data-i18n="sdBuilderTitle">免装 Python · 浏览器一键打包 SD 卡装机包</span></div>
+            <span class="pill pill-green">SHA-256 + CRC32 Verified</span>
+          </div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:14px;" data-i18n="sdBuilderDesc">
+            不装任何软件也能定制完整索尼创作者 SD 卡资源包！直接把生成的 <code>ZVE10_SD_Starter_Pack.zip</code> 解压拷入 SD 卡或导入剪映/达芬奇/机身 LUT 槽位，全程不碰 <code>DCIM/</code> 与 <code>PRIVATE/</code> 原片目录。
+          </p>
+
+          <div style="display:grid;gap:12px;margin-bottom:16px;">
+            <div>
+              <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:5px;" data-i18n="sdTargetBodyLbl">目标索尼机身：</label>
+              <select id="sdBodySelect" style="width:100%;">
+                <option value="zve10">Sony ZV-E10 (1st Gen)</option>
+                <option value="zve10m2">Sony ZV-E10 II (Gen 2 · 支持机身导入 .cube User LUT)</option>
+                <option value="a6700">Sony A6700 (支持机身导入 .cube User LUT)</option>
+                <option value="a7cm2">Sony A7C II (支持机身导入 .cube User LUT)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:5px;" data-i18n="sdGoalSelectLbl">默认主打拍摄场景：</label>
+              <select id="sdGoalSelect" style="width:100%;">
+                <option value="talking_head">🎙️ 室内口播 / 知识博主 (Indoor Talking Head)</option>
+                <option value="street_film">🌇 户外扫街 / 旅行胶片 (Street Film)</option>
+                <option value="night_portrait">🌃 探店 / 夜景人像 (Night Portrait)</option>
+                <option value="product_unbox">📦 桌面开箱 / 数码评测 (Product Unboxing)</option>
+                <option value="cinema_log">🎬 电影感大片 / S-Log2 & S-Log3 (Cinema Log)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:5px;" data-i18n="sdLutScopeLbl">包含的 3D .cube LUT 数量：</label>
+              <select id="sdLutScopeSelect" style="width:100%;">
+                <option value="top5" data-i18n="sdLutTop5">场景精选 5 款主力防过曝 .cube LUT（轻量秒下）</option>
+                <option value="all20" data-i18n="sdLutAll20">全套 20 款胶片 + S-Log2/S-Log3/HLG3 .cube LUT 大全套</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="btn btn-primary" id="buildZipBtn" type="button" style="width:100%;padding:13px;font-size:14px;" data-i18n="buildZipBtn">
+            ⚡ 一键生成并下载 ZVE10_SD_Starter_Pack.zip
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🗂️ <span data-i18n="zipManifestTitle">装机包目录清单预览 (实时 SHA-256 校验)</span></div>
+            <span class="pill pill-cyan" id="zipTotalSizeBadge">Ready</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="manifest-table">
+              <thead>
+                <tr>
+                  <th>File Path</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="zipPreviewTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>
+      <strong>ZVE10-CreatorOS v4.2 Live Web Studio</strong> · Apache-2.0 License · Built for Sony ZV-E10 / ZV-E10 II / A6700 / A7C II Creators ·
+      <a href="https://github.com/RichardoMrMu/ZVE10-CreatorOS" target="_blank" rel="noopener">GitHub Repository</a>
+    </div>
+  </footer>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script>
+  (function() {
+    "use strict";
+
+    // =========================================================================
+    // 1. BILINGUAL I18N DICTIONARY (中文 / English)
+    // =========================================================================
+    let lang = "zh";
+    const I18N = {
+      zh: {
+        appTitle: "ZVE10-CreatorOS 免安装在线工作台",
+        privacyBadge: "🔒 100% 本地浏览器运算 · 照片绝不上传服务器",
+        zeroBrickBadge: "🛡️ 零刷机 · 原片零改动 · 手机电脑即点即用",
+        cameraBodyLabel: "机身型号：",
+        heroSummary: "✨ <strong>无需安装 Python、无需配置环境</strong>：专为索尼微单创作者打造的纯网页端工具箱——拖照片秒出曝光体检与 20 款防过曝胶片色、一键导出剪映/达芬奇/机身 <code>.cube</code> LUT、保存手机参数抄作业卡、翻转屏镜像提词直出 <code>.srt</code> 字幕、一键打包 SD 卡新手装机包！",
+        downloadDesktopBtn: "📦 下载完整桌面版 / Releases",
+        tab1Title: "照片体检 + 20 款防过曝胶片",
+        tab1Desc: "0-100 曝光打分 · 分屏对比 · 原图直出 JPG & .cube LUT",
+        tab2Title: "手机参数抄作业卡生成",
+        tab2Desc: "适配 ZV-E10 / 二代 / A6700 / A7C II 竖版高清 PNG",
+        tab3Title: "翻转屏镜像提词 & .srt 字幕",
+        tab3Desc: "全屏大字镜像 · 空格暂停 · 一键导出剪映 .srt / .edl",
+        tab4Title: "一键打包 SD 卡装机 .zip",
+        tab4Desc: "纯网页生成 LUT + 安全区 + 提词字幕 + SHA-256 校验包",
+        uploadPhotoBtn: "📂 拖入或选择你的照片 (JPG/PNG)",
+        sampleLabel: "内置样片：",
+        samplePortrait: "👩 暖阳人像",
+        sampleStreet: "🌆 雨夜霓虹",
+        sampleDaylight: "🏔️ 晴空逆光",
+        splitLabel: "↔ 分屏对比幕布",
+        intensityLabel: "🎨 滤镜浓度",
+        scopeModeLabel: "监看辅助：",
+        scopeNormal: "标准画面 (Normal)",
+        scopeZebra: "斑马纹 95+ (Zebra)",
+        scopeFalseColor: "IRE 伪色曝光图",
+        histTitle: "32 柱亮度 + RGB 实时直方图",
+        horizonTitle: "电子水平仪 HUD",
+        doctorCardTitle: "零术语曝光体检 & 智能配片",
+        mMeanLbl: "平均亮度 IRE",
+        mClipLbl: "高光溢出 ≥96",
+        mCrushLbl: "死黑暗部 <5",
+        mSkinLbl: "黄金肤色带",
+        autoRecommendLbl: "✨ 智能推荐最佳 3 款：",
+        looksCardTitle: "20 款高光安全胶片 & Log 还原配方",
+        catAll: "全部 (20)",
+        catSkin: "人像/口播",
+        catStreet: "扫街胶片",
+        catCinema: "夜景/电影",
+        catLog: "S-Log/HLG",
+        catMono: "纯净黑白",
+        downloadJpgBtn: "💾 下载原尺寸高清调色 JPG",
+        downloadCubeBtn: "🎞️ 导出当前 .cube 3D LUT",
+        cheatSetupTitle: "选择你的索尼机身 + 今天拍什么",
+        cheatResBadge: "1080×1920 手机全屏高清竖图",
+        cheatIntro: "不用背复杂的微单说明书！选好机身型号与场景，右侧实时生成高清手机壁纸级「抄作业卡」，存进手机相册出门照着拧就行。",
+        pickCameraBody: "1. 选择索尼机身 (自动匹配专属菜单路径 & Log 基准 ISO)：",
+        pickScenario: "2. 选择拍摄场景：",
+        downloadCheatBtn: "📲 一键保存高清手机抄作业卡 (.PNG)",
+        scriptEditorTitle: "贴入口播台词（自动分句 + 时间轴字幕）",
+        sampleScriptVlog: "🎙️ 口播模板",
+        sampleScriptUnbox: "📦 开箱模板",
+        wpmLabel: "⚡ 语速 (字/分)",
+        fontSizeLabel: "🔠 字号",
+         launchFullscreenBtn: "🖥️ 全屏大字提词",
+        downloadSrtBtn: "📝 导出剪映 .SRT",
+        downloadEdlBtn: "🎬 导出达芬奇 .EDL",
+        prompterShortcutHint: "快捷键: 空格暂停 · ↑↓调速 · Esc退出",
+        sdBuilderTitle: "免装 Python · 浏览器一键打包 SD 卡装机包",
+        sdBuilderDesc: "不装任何软件也能定制完整索尼创作者 SD 卡资源包！直接把生成的 <code>ZVE10_SD_Starter_Pack.zip</code> 解压拷入 SD 卡或导入剪映/达芬奇/机身 LUT 槽位，全程不碰 <code>DCIM/</code> 与 <code>PRIVATE/</code> 原片目录。",
+        sdTargetBodyLbl: "目标索尼机身：",
+        sdGoalSelectLbl: "默认主打拍摄场景：",
+        sdLutScopeLbl: "包含的 3D .cube LUT 数量：",
+        sdLutTop5: "场景精选 5 款主力防过曝 .cube LUT（轻量秒下）",
+        sdLutAll20: "全套 20 款胶片 + S-Log2/S-Log3/HLG3 .cube LUT 大全套",
+        buildZipBtn: "⚡ 一键生成并下载 ZVE10_SD_Starter_Pack.zip",
+        zipManifestTitle: "装机包目录清单预览 (实时 SHA-256 校验)"
+      },
+      en: {
+        appTitle: "ZVE10-CreatorOS Zero-Install Web Studio",
+        privacyBadge: "🔒 100% Client-Side In-Browser · Photos Never Leave Device",
+        zeroBrickBadge: "🛡️ Zero-Brick · Non-Destructive · Mobile & Desktop Ready",
+        cameraBodyLabel: "Camera Body:",
+        heroSummary: "✨ <strong>Zero Python, Zero Setup</strong>: Instant browser workbench for Sony Alpha creators — drag & drop photos for 0–100 Exposure Health & 20 Highlight-Safe Film Looks, export <code>.cube</code> 3D LUTs, save 9:16 Phone Setup Cheat Cards, run the Flip-Screen Mirror Teleprompter with CapCut <code>.srt</code> export, and build a verified SD Starter Pack <code>.zip</code>!",
+        downloadDesktopBtn: "📦 Full Desktop Suite / Releases",
+        tab1Title: "Photo Doctor + 20 Film Looks",
+        tab1Desc: "0-100 Score · Split Curtain · Full-Res JPG & .cube LUT",
+        tab2Title: "Phone Cheat Card Generator",
+        tab2Desc: "Crisp 9:16 PNG for ZV-E10 / II / A6700 / A7C II",
+        tab3Title: "Mirror Teleprompter & .srt",
+        tab3Desc: "Fullscreen Mirror · Space Pause · CapCut .srt & .edl",
+        tab4Title: "1-Click SD Starter Pack .zip",
+        tab4Desc: "In-Browser .zplook + .cube LUTs + .srt + SHA-256 ZIP",
+        uploadPhotoBtn: "📂 Drop or Pick Your Photo (JPG/PNG)",
+        sampleLabel: "Samples:",
+        samplePortrait: "👩 Golden Portrait",
+        sampleStreet: "🌆 Neon Night",
+        sampleDaylight: "🏔️ Bright Sky",
+        splitLabel: "↔ Split Curtain",
+        intensityLabel: "🎨 Strength",
+        scopeModeLabel: "Scope:",
+        scopeNormal: "Normal Preview",
+        scopeZebra: "Zebra 95+ Highlight",
+        scopeFalseColor: "False-Color IRE",
+        histTitle: "32-BIN LUMA + RGB HISTOGRAM",
+        horizonTitle: "ELECTRONIC HORIZON HUD",
+        doctorCardTitle: "Plain-Language Photo Doctor & Auto Look Match",
+        mMeanLbl: "Mean IRE",
+        mClipLbl: "Clipped ≥96",
+        mCrushLbl: "Crushed <5",
+        mSkinLbl: "Skin Band %",
+        autoRecommendLbl: "✨ Auto-Matched Top 3:",
+        looksCardTitle: "20 Highlight-Safe Film & Log Recipes",
+        catAll: "All (20)",
+        catSkin: "Portrait/Vlog",
+        catStreet: "Street Film",
+        catCinema: "Night/Cinema",
+        catLog: "S-Log/HLG",
+        catMono: "True Mono",
+        downloadJpgBtn: "💾 Download Full-Res Graded JPG",
+        downloadCubeBtn: "🎞️ Export .cube 3D LUT",
+        cheatSetupTitle: "Pick Your Sony Body + Shooting Scenario",
+        cheatResBadge: "1080×1920 Crisp Phone Wallpaper PNG",
+        cheatIntro: "Skip complex camera manuals! Select your Sony body and shooting scenario to render a phone-ready menu setup sheet you can save directly to your camera roll.",
+        pickCameraBody: "1. Sony Camera Profile (Tailored Menu Steps & Base ISO):",
+        pickScenario: "2. Shooting Scenario:",
+        downloadCheatBtn: "📲 Download Phone Cheat Card (.PNG)",
+        scriptEditorTitle: "Paste Script (Auto Slide Slicer + Timed Subtitles)",
+        sampleScriptVlog: "🎙️ Vlog Script",
+        sampleScriptUnbox: "📦 Unbox Script",
+        wpmLabel: "⚡ Speed (WPM)",
+        fontSizeLabel: "🔠 Font Size",
+        launchFullscreenBtn: "🖥️ Fullscreen Teleprompter",
+        downloadSrtBtn: "📝 Download .SRT",
+        downloadEdlBtn: "🎬 Download .EDL",
+        prompterShortcutHint: "Keys: Space Play/Pause · ↑↓ Speed · Esc Exit",
+        sdBuilderTitle: "Zero-Python Browser SD Starter Pack Builder",
+        sdBuilderDesc: "Build a customized Sony Creator SD starter archive right in your browser! Unzip onto your SD card root or load <code>.cube</code> LUTs into CapCut/DaVinci/Sony User LUT slots — strictly never touches <code>DCIM/</code> or <code>PRIVATE/</code>.",
+        sdTargetBodyLbl: "Target Sony Camera Body:",
+        sdGoalSelectLbl: "Primary Shooting Scenario:",
+        sdLutScopeLbl: "3D .cube LUT Bundle Size:",
+        sdLutTop5: "Top 5 Scenario-Matched .cube LUTs (Fast & Compact)",
+        sdLutAll20: "All 20 Film + S-Log2/S-Log3/HLG3 .cube LUTs (Complete Suite)",
+        buildZipBtn: "⚡ Build & Download ZVE10_SD_Starter_Pack.zip",
+        zipManifestTitle: "Starter Pack Manifest Preview (Live SHA-256)"
+      }
+    };
+
+    // =========================================================================
+    // 2. CAMERA PROFILES (ZV-E10 / ZV-E10 II / A6700 / A7C II)
+    // =========================================================================
+    const CAMERA_PROFILES = {
+      zve10: {
+        id: "zve10",
+        name: "Sony ZV-E10",
+        badge_zh: "APS-C 24MP · 8-bit 4K30",
+        badge_en: "APS-C 24MP · 8-bit 4K30",
+        menu_root_zh: "MENU → 拍摄1/2 (旧版横排菜单)",
+        menu_root_en: "MENU → Camera Settings 1/2",
+        log_advice_zh: "8-bit 机身建议用 PP10 (HLG3, ISO 125) 或 PP7 (S-Log2, ISO 500 向右曝光 +1.3 EV)",
+        log_advice_en: "8-bit sensor: use PP10 (HLG3, ISO 125) or PP7 (S-Log2, ISO 500 +1.3 EV ETTR)",
+        user_lut_note_zh: "后期将 .cube 拖入剪映/达芬奇，或拷入 SD 卡 ZPLOOK/ 归档随身携带",
+        user_lut_note_en: "Apply .cube LUTs in CapCut/DaVinci/Premiere or keep ZPLOOK/ on SD card"
+      },
+      zve10m2: {
+        id: "zve10m2",
+        name: "Sony ZV-E10 II",
+        badge_zh: "APS-C 26MP · 10-bit 4:2:2 4K60",
+        badge_en: "APS-C 26MP · 10-bit 4:2:2 4K60",
+        menu_root_zh: "MENU → 拍摄 / 曝光颜色 (新版触控竖排菜单)",
+        menu_root_en: "MENU → Shooting / Exposure & Color (New Touch UI)",
+        log_advice_zh: "10-bit 4:2:2 支持直选 S-Cinetone / 创意外观 FL·PT，或 S-Log3 双原生 ISO 800 / 2500",
+        log_advice_en: "10-bit 4:2:2 supports S-Cinetone, Creative Look FL/PT, or S-Log3 Dual Base ISO 800/2500",
+        user_lut_note_zh: "支持把导出的 .cube 放入 SD 卡 PRIVATE/SONY/PRO/LUT/ 直接导入机身实时监看直出！",
+        user_lut_note_en: "Copy .cube into PRIVATE/SONY/PRO/LUT/ to load directly as an in-camera User LUT!"
+      },
+      a6700: {
+        id: "a6700",
+        name: "Sony A6700",
+        badge_zh: "APS-C 旗舰 26MP · 五轴防抖 · 4K120",
+        badge_en: "APS-C Flagship 26MP · 5-Axis IBIS · 4K120",
+        menu_root_zh: "顶盘切视频档 → MENU → 拍摄 / 曝光颜色",
+        menu_root_en: "Sub-dial to Movie → MENU → Shooting / Exposure & Color",
+        log_advice_zh: "AI 芯片追焦全开 + 五轴增强防抖；Log 拍摄用 S-Log3 (10-bit 4:2:2, 基准 ISO 800 / 2500)",
+        log_advice_en: "Enable AI Subject AF + Active IBIS; shoot S-Log3 10-bit 4:2:2 at Base ISO 800 / 2500",
+        user_lut_note_zh: "支持将 .cube 放入 PRIVATE/SONY/PRO/LUT/ 导入机身 PPLUT1-4 监看或直出！",
+        user_lut_note_en: "Load exported .cube files from PRIVATE/SONY/PRO/LUT/ into in-camera User LUT slots!"
+      },
+      a7cm2: {
+        id: "a7cm2",
+        name: "Sony A7C II",
+        badge_zh: "全画幅 33MP · 7K超采4K · 7级五轴防抖",
+        badge_en: "Full-Frame 33MP · 7K-Oversampled 4K · 7-Stop IBIS",
+        menu_root_zh: "拍照/视频拨杆 → MENU → 拍摄 / 曝光颜色",
+        menu_root_en: "Still/Movie Switch → MENU → Shooting / Exposure & Color",
+        log_advice_zh: "全画幅景深更浅（近拍开箱建议收至 f/4~5.6）；S-Log3 10-bit 双基准 ISO 800 / 3200",
+        log_advice_en: "Full-frame shallow DOF (stop down to f/4–5.6 for closeups); S-Log3 Base ISO 800 / 3200",
+        user_lut_note_zh: "支持将 .cube 拷入 PRIVATE/SONY/PRO/LUT/ 直接导入 A7C II 机身 LUT 槽位！",
+        user_lut_note_en: "Import exported .cube LUTs directly into A7C II User LUT slots via SD card!"
+      }
+    };
+
+    // =========================================================================
+    // 3. EXACT 20 HIGHLIGHT-SAFE FILM & LOG LOOKS ENGINE (Ported from lut_lab.py)
+    // =========================================================================
+    function buildToneCurve96(contrast, rolloff, lift, gamma) {
+      const pts = new Int32Array(96);
+      for (let i = 0; i < 96; i++) {
+        let x = i / 95.0;
+        if (contrast !== 0) {
+          x = Math.max(0, Math.min(1, x + contrast * 0.12 * Math.sin(2 * Math.PI * x - Math.PI)));
+        }
+        let y = Math.pow(Math.max(x, 0), Math.max(0.5, Math.min(2.0, gamma)));
+        if (rolloff > 0 && y > 0.72) {
+          const excess = (y - 0.72) / 0.28;
+          const s = Math.max(0, Math.min(1, rolloff));
+          const k = 1.0 + 4.5 * s;
+          const comp = (1.0 - Math.exp(-k * excess)) / (1.0 - Math.exp(-k));
+          const ceil = 1.0 - 0.045 * s;
+          y = 0.72 + (ceil - 0.72) * ((1.0 - s) * excess + s * comp);
+        }
+        y = lift * 0.08 + y * (1.0 - lift * 0.08);
+        let val = Math.round(Math.max(0, Math.min(1, y)) * 4095);
+        if (i > 0 && val < pts[i - 1]) val = pts[i - 1];
+        pts[i] = val;
+      }
+      return pts;
+    }
+
+    function applySkinRedGuard(mat, maxSum = 1065) {
+      const m = mat.slice();
+      const rowSum = m[0] + m[1] + m[2];
+      if (rowSum > maxSum) m[0] -= (rowSum - maxSum);
+      return m;
+    }
+
+    function buildGammaLut256(gamma96) {
+      const lut = new Uint8Array(256);
+      for (let i = 0; i < 256; i++) {
+        const pos = (i / 255.0) * 95.0;
+        const lo = Math.floor(pos);
+        const hi = Math.min(95, lo + 1);
+        const frac = pos - lo;
+        const v12 = gamma96[lo] * (1.0 - frac) + gamma96[hi] * frac;
+        lut[i] = Math.max(0, Math.min(255, Math.round((v12 / 4095.0) * 255.0)));
+      }
+      return lut;
+    }
+
+    function defLook(id, name, short, cat, mat, coef, opts, descZh, descEn) {
+      const skinGuard = opts.skinGuard !== false;
+      const safeMat = skinGuard ? applySkinRedGuard(mat) : mat.slice();
+      const gamma96 = buildToneCurve96(opts.contrast || 0, opts.rolloff ?? 0.25, opts.lift || 0, opts.gamma || 1.0);
+      return {
+        id, name, short, cat,
+        mat3x3: safeMat,
+        coef8: coef,
+        gamma96,
+        lut256: buildGammaLut256(gamma96),
+        rolloff: opts.rolloff ?? 0.25,
+        skinGuard,
+        desc_zh: descZh,
+        desc_en: descEn
+      };
+    }
+
+    const SIGNATURE_LOOKS = [
+      defLook("portra_400_skin", "Portra 400 Skin Pro", "PT400", "skin",
+        [1028,28,-24,-8,1024,8,-10,20,1014], [8,-4,4,8,116,124,120,124],
+        {contrast:0.08, rolloff:0.42, lift:0.18},
+        "奶油通透人像肤色，抬升暗部柔雾感，内置防发红护盾", "Creamy portrait skin rendition with lifted blacks and zero red cast."),
+      defLook("vlog_clean_rec", "Vlog Studio Clean", "VLOG1", "skin",
+        [1018,12,-6,-6,1024,6,-4,8,1020], [4,-2,2,4,120,122,122,122],
+        {contrast:0.10, rolloff:0.32, lift:0.06},
+        "干净自然的口播直出配方，适合小红书/抖音/B站知识博主", "Neutral broadcast-ready talking-head skin tone for everyday vlogs."),
+      defLook("sunset_golden_hour", "Golden Hour Glow", "GOLDH", "skin",
+        [1044,26,-26,-6,1026,4,-22,18,1028], [12,-8,4,10,124,122,114,124],
+        {contrast:0.14, rolloff:0.48, lift:0.12},
+        "落日暖金逆光氛围，保住高光轮廓同时肤色不发橘发焦", "Warm late-afternoon sunlight palette with anti-red skin guard."),
+      defLook("jp_airy_blue", "Tokyo Airy Cyan", "TK-CY", "skin",
+        [992,16,16,-8,1020,12,8,36,980], [-10,12,14,-6,114,118,124,126],
+        {contrast:-0.06, rolloff:0.45, lift:0.22, gamma:0.92},
+        "日系清透空气感青蓝调，高光轻盈通透，夏日人像日常首选", "Clean Japanese pastel cyan daylight look with airy highlights."),
+      defLook("hasselblad_natural", "Natural Medium-Format", "NMF-C", "skin",
+        [1016,16,-8,-10,1028,6,-12,18,1018], [6,-2,-4,8,122,126,124,126],
+        {contrast:0.14, rolloff:0.44, lift:0.08},
+        "中画幅自然真实色彩，绿叶蓝天与数码产品开箱极度准确", "Crisp true-to-life greens, cobalt skies, and natural skin roll-off."),
+      defLook("cc_classic_chrome", "Classic Chrome Safe", "CC-SF", "street",
+        [1008,32,-16,-24,1020,28,-28,44,1008], [10,-8,-12,6,118,122,116,128],
+        {contrast:0.18, rolloff:0.35, lift:0.12},
+        "经典纪实低饱和镀铬胶片，柔和压制天空高光，耐看高级", "Muted documentary chrome with soft highlight shoulder and natural skin."),
+      defLook("gr_pos_rolloff", "Street Pos Roll-Off", "GR-RO", "street",
+        [1040,18,-22,-16,1030,10,-20,18,1026], [18,-6,-10,14,132,128,126,134],
+        {contrast:0.28, rolloff:0.55, lift:0.05},
+        "高反差街头正片色调 + 0.55 强力高光软肩，专救大晴天死白", "High-clarity street positive film with strong highlight roll-off."),
+      defLook("nc_classic_neg", "Classic Neg Daylight", "CN-DL", "street",
+        [1032,24,-32,-18,1018,24,-12,36,1000], [14,-10,-6,12,124,120,118,126],
+        {contrast:0.22, rolloff:0.38, lift:0.10},
+        "复古冷翠暗部配暖调高光，街头人文故事感拉满", "Punchy green shadows & warm highlights with anti-red skin guard."),
+      defLook("kodachrome_64", "Kodachrome 64 Warm", "KC-64", "street",
+        [1038,22,-26,-12,1024,12,-24,16,1032], [16,-10,-8,10,128,124,118,130],
+        {contrast:0.22, rolloff:0.36, lift:0.08},
+        "传奇暖调反转片，浓郁红蓝层次且不爆肤色", "Rich vintage slide film reds & deep blues without skin clipping."),
+      defLook("fuji_eterna_cinema", "Eterna Cinema Soft", "ETRNA", "street",
+        [1004,24,-4,-12,1020,16,-8,28,1004], [4,-6,-4,4,112,114,112,116],
+        {contrast:-0.04, rolloff:0.50, lift:0.18},
+        "柔和低反差电影纪实曲线，大光比户外保留极多细节", "Low-contrast documentary cinema curve with wide highlight headroom."),
+      defLook("cinestill_800t", "CineStill 800T Night", "CS800", "cinema",
+        [1020,-10,14,-22,1014,32,18,42,964], [-14,18,12,-8,128,122,134,120],
+        {contrast:0.20, rolloff:0.40, lift:0.14},
+        "钨丝灯夜景胶片，冷青暗部衬托暖金灯牌，夜拍神仙配方", "Cool tungsten shadows with warm halation-ready highlights for night street."),
+      defLook("kodak_2383_cine", "Print 2383 Cinema", "P2383", "cinema",
+        [1038,18,-22,-20,1022,22,-18,42,1000], [14,-12,-10,14,130,124,130,128],
+        {contrast:0.28, rolloff:0.46, lift:0.06},
+        "好莱坞院线 2383 拷贝胶片 S 曲线，暖金高光与深邃青黑暗部", "Theatrical print-film S-curve with golden highlights and clean cyan blacks."),
+      defLook("wkw_emerald", "HK Emerald Cinema", "HK-EM", "cinema",
+        [988,48,-12,-14,1052,-14,-36,56,1004], [-12,22,-18,8,126,132,120,118],
+        {contrast:0.24, rolloff:0.35, lift:0.16},
+        "复古港风翡翠绿金调，老街霓虹与咖啡馆情绪大片", "Retro Hong Kong neon emerald-amber cinematic palette."),
+      defLook("teal_orange_pro", "Teal & Orange Blockbuster", "TO-PR", "cinema",
+        [1042,16,-24,-18,1018,24,-16,48,992], [18,-14,-12,16,130,124,132,126],
+        {contrast:0.24, rolloff:0.40, lift:0.08},
+        "经典商业大片青橙冷暖分离，人物主体瞬间从背景跳出", "Classic cinema teal shadow and warm skin separation."),
+      defLook("cyberpunk_rain", "Neon Rain Night", "NEONR", "cinema",
+        [1012,-16,28,-24,1018,30,26,46,952], [-16,20,16,-10,134,126,138,122],
+        {contrast:0.26, rolloff:0.44, lift:0.10},
+        "雨夜电光青品红夜景分离，强力锁住刺眼霓虹灯牌不溢出", "Electric cyan-magenta night look engineered to hold bright neon signs."),
+      defLook("slog2_rec709_pro", "S-Log2 Rec709 Natural", "SL2-N", "log",
+        [1026,8,-10,-8,1030,2,-6,10,1020], [4,-2,0,4,126,128,126,128],
+        {contrast:0.28, rolloff:0.46, lift:0.02, gamma:1.12},
+        "专为 ZV-E10 PP7 (S-Log2) 调校的 8-bit 安全还原 LUT，暗部无断层", "8-bit-safe S-Log2 (PP7) Rec.709 conversion with smooth skin & shadows."),
+      defLook("slog3_monitor", "S-Log3 Rec709 Pro", "SL3-M", "log",
+        [1030,-8,2,-8,1032,0,2,-6,1028], [0,0,0,0,128,128,128,128],
+        {contrast:0.34, rolloff:0.48, lift:0.0, gamma:1.18},
+        "适配 ZV-E10 II / A6700 / A7C II 的 10-bit S-Log3 机身监看与直出还原", "Clean S-Log3 to Rec.709 monitoring & grading LUT for 10-bit Sony bodies."),
+      defLook("hlg3_rec709_clean", "HLG3 Rec709 Vivid (PP10)", "HLG3V", "log",
+        [1022,10,-8,-6,1026,4,-8,12,1020], [6,-4,-2,6,126,126,124,128],
+        {contrast:0.18, rolloff:0.40, lift:0.04, gamma:1.06},
+        "PP10 HLG3 转 Rec.709 清透配方，兼顾高宽容度与极低暗部噪点", "PP10 HLG3 clean creator conversion — widest 8-bit dynamic range."),
+      defLook("acros_true_bw", "Acros True Mono", "ACROS", "mono",
+        [306,601,117,306,601,117,306,601,117], [0,0,0,0,0,0,0,0],
+        {contrast:0.30, rolloff:0.35, lift:0.06, skinGuard:false},
+        "纯正 Rec.709 亮度黑白银盐胶片，过渡细腻零杂色偏色", "True Rec.709 luminance monochrome matrix with fine silver grain curve."),
+      defLook("leica_monochrom", "Silver Microcontrast Mono", "SLV-M", "mono",
+        [320,588,116,320,588,116,320,588,116], [0,0,0,0,0,0,0,0],
+        {contrast:0.38, rolloff:0.42, lift:0.04, skinGuard:false},
+        "高微反差街头黑白配方，金属与光影质感凌厉同时保住高光", "High-microcontrast monochrome with smooth specular highlight protection.")
+    ];
+
+    const LOOKS_BY_ID = {};
+    SIGNATURE_LOOKS.forEach(lk => { LOOKS_BY_ID[lk.id] = lk; });
+
+    // =========================================================================
+    // 4. SHOOTING SCENARIO RECIPES FOR TAB 2 & TAB 4
+    // =========================================================================
+    const SCENARIOS = [
+      {
+        id: "talking_head",
+        icon: "🎙️",
+        title_zh: "室内口播 / 知识博主",
+        title_en: "Indoor Talking Head & Vlog",
+        sub_zh: "肤色通透不发红 · 眼神聚焦 · 抖音小红书防挡脸",
+        sub_en: "Clean skin tones, sharp eye-AF, 9:16 social framing",
+        topLooks: ["portra_400_skin", "vlog_clean_rec", "sunset_golden_hour"],
+        dial_zh: "视频手动曝光 M 档",
+        dial_en: "Movie Manual Exposure (M)",
+        format_zh: {
+          zve10: "XAVC S 4K · 30p 100M (8-bit)",
+          zve10m2: "XAVC S 4K · 30p 140M (10-bit 4:2:2)",
+          a6700: "XAVC S 4K · 30p 140M (10-bit 4:2:2)",
+          a7cm2: "XAVC S 4K · 30p 140M (7K超采 10-bit 4:2:2)"
+        },
+        exposure_zh: "快门 1/60 · 光圈 f/1.8~2.8 · ISO 100~400 · 色温 5400K",
+        exposure_en: "Shutter 1/60 · f/1.8–2.8 · ISO 100–400 · WB 5400K",
+        steps_zh: (b) => [
+          b === "zve10" ? "1. MENU → 拍摄2 → 文件格式选 XAVC S 4K (30p 100M)" : "1. MENU → 拍摄 → 影像质量 → XAVC S 4K 30p (10-bit 4:2:2)",
+          b === "zve10" ? "2. 图像配置文件「关」，创意风格选「中性」对比度-1 锐度-1" : "2. 创意外观选「PT」或「S-Cinetone」，肤色直出通透免调色",
+          "3. Fn → 白平衡手动固定「5200K~5600K」，防止走动时脸色忽冷忽热",
+          "4. 对焦选「AF-C 连续对焦」+ 人眼识别「开」，触控点一下眼睛锁定",
+          "5. 机身「产品展示设定」务必【关闭】（否则画面一有手势就会丢人脸！）"
+        ],
+        steps_en: (b) => [
+          b === "zve10" ? "1. MENU → Shoot2 → File Format: XAVC S 4K (30p 100M)" : "1. MENU → Shooting → Image Quality: XAVC S 4K 30p (10-bit 4:2:2)",
+          b === "zve10" ? "2. Picture Profile OFF, Creative Style 'Neutral' (Contrast -1)" : "2. Creative Look 'PT' or 'S-Cinetone' for effortless skin tones",
+          "3. Fn → White Balance locked at 5400K (prevents color shifts)",
+          "4. Focus Mode AF-C + Face/Eye Priority ON",
+          "5. Keep Product Showcase Mode OFF during normal talking-head takes!"
+        ],
+        pitfalls_zh: [
+          "上三脚架拍口播时请把 SteadyShot 防抖关掉，视角更广、画质无裁切",
+          "主光灯放在镜头斜上方 45° 柔光照射，避免正对鼻梁打出油光"
+        ],
+        pitfalls_en: [
+          "Turn SteadyShot OFF when mounted on a tripod for wider, uncropped 4K.",
+          "Place your soft key light 45° off-axis to sculpt face without oily glare."
+        ]
+      },
+      {
+        id: "street_film",
+        icon: "🌇",
+        title_zh: "户外扫街 / 旅行胶片直出",
+        title_en: "Street & Travel Film Direct",
+        sub_zh: "大太阳天空不死白 · 拍完即发小红书 · 胶片层次拉满",
+        sub_en: "Highlight-safe skies, classic street film contrast",
+        topLooks: ["cc_classic_chrome", "gr_pos_rolloff", "nc_classic_neg"],
+        dial_zh: "拍照 A 档 (光圈优先) / 视频 M 档",
+        dial_en: "Aperture Priority (A) / Movie (M)",
+        format_zh: {
+          zve10: "照片 RAW+JPEG / 视频 4K 24p·30p",
+          zve10m2: "照片 RAW+JPEG (创意外观 FL) / 4K 30p 10-bit",
+          a6700: "照片 RAW+HEIF/JPG + 五轴防抖 / 4K 60p 10-bit",
+          a7cm2: "全幅 33MP RAW+JPG + 7级防抖 / 4K 30p·60p"
+        },
+        exposure_zh: "拍照快门 ≥1/500 · 曝光补偿 -0.3 ~ -0.7 EV 保天空高光",
+        exposure_en: "Photo ≥1/500s · Dial EV -0.3 to -0.7 to protect sky clouds",
+        steps_zh: (b) => [
+          "1. 曝光补偿拨轮向左降 -0.3 ~ -0.7 EV，优先保住白云与建筑亮部细节",
+          b === "zve10" ? "2. 测光模式选「强光」或「多重」，打开斑马线 100+ 实时防过曝" : "2. 创意外观选「FL」或「IN」(对比+1, 高光-2)，斑马线设为 95+",
+          "3. 白平衡选「日光」或「自动白平衡：氛围优先」，保留午后暖金阳光",
+          (b === "a6700" || b === "a7cm2") ? "4. 手持边走边拍开启五轴「增强防抖 Active」，运镜丝滑平稳" : "4. 边走边拍开启增强防抖时画面裁切约 1.4x，记得手臂伸远半步",
+          "5. 导片后用本网页套 Classic Chrome 或 Street Roll-Off 一键出胶片感"
+        ],
+        steps_en: (b) => [
+          "1. Dial Exposure Comp -0.3 to -0.7 EV to hold bright cloud textures",
+          b === "zve10" ? "2. Enable Zebra 100+ to spot highlight clipping before pressing shutter" : "2. Use Creative Look 'FL' (Highlight -2) + Zebra 95+ guard",
+          "3. White Balance: Daylight or AWB Ambience Priority for golden warmth",
+          (b === "a6700" || b === "a7cm2") ? "4. Enable 5-Axis Active IBIS for smooth handheld walking shots" : "4. Active SteadyShot crops ~1.4x — use a 10-18mm/11mm wide lens handheld",
+          "5. Grade in Tab 1 with Classic Chrome Safe or Street Pos Roll-Off"
+        ],
+        pitfalls_zh: [
+          "大晴天拍视频想开 f/1.8 虚化，镜头前需加一片 2-5 档可调 ND 减光镜",
+          "逆光拍人像时对脸部点测光或用闪光灯/反光板轻轻补半档面光"
+        ],
+        pitfalls_en: [
+          "Attach a 2–5 stop Variable ND filter for wide-aperture daylight video.",
+          "In strong backlight, expose for highlights and lift shadows cleanly in Tab 1."
+        ]
+      },
+      {
+        id: "night_portrait",
+        icon: "🌃",
+        title_zh: "探店 / 咖啡馆 / 夜景人像",
+        title_en: "Cafe Portrait & Night Neon",
+        sub_zh: "暗光少噪点 · 餐厅暖黄灯不显脏 · 霓虹高光通透",
+        sub_en: "Clean low-light skin tones & smooth neon highlights",
+        topLooks: ["cinestill_800t", "cyberpunk_rain", "portra_400_skin"],
+        dial_zh: "大光圈全开 · 视频 M 档 / 拍照 A 档",
+        dial_en: "Wide-Open Aperture · Movie M / Photo A",
+        format_zh: {
+          zve10: "4K 24p 100M (比 30p 多 25% 单帧进光量)",
+          zve10m2: "4K 24p/30p 10-bit · ISO 上限 3200/6400",
+          a6700: "4K 24p/30p 10-bit + 五轴防抖暗光稳拍",
+          a7cm2: "全画幅高感王牌 · 4K 24p/30p ISO 3200 极度纯净"
+        },
+        exposure_zh: "光圈全开 f/1.4~1.8 · 视频快门 1/50 · ISO 上限 3200",
+        exposure_en: "Aperture f/1.4–1.8 · Shutter 1/50s · Auto ISO Max 3200",
+        steps_zh: (b) => [
+          "1. 光圈拧到镜头最大（f/1.4 或 f/1.8），先把物理进光量吃满",
+          b === "a7cm2" ? "2. 全画幅 AUTO ISO 上限可放宽至 6400，画面依然干净通透" : "2. APS-C 画幅建议把 AUTO ISO 上限锁在 3200，避开暗部彩噪",
+          "3. 白平衡选「自动：白色优先」，一键中和咖啡馆/西餐厅过黄顶灯",
+          "4. 国内室内拍视频快门务必锁「1/50 或 1/100」（彻底消除 50Hz 灯管横条纹！）",
+          "5. 夜景霓虹套 CineStill 800T 或 Neon Rain 配方，冷暖电影感立现"
+        ],
+        steps_en: (b) => [
+          "1. Open lens aperture wide (f/1.4–1.8) to maximize sensor light intake",
+          b === "a7cm2" ? "2. Full-frame sensor handles Auto ISO up to 6400 cleanly" : "2. Cap APS-C Auto ISO at 3200 to keep shadow grain tight and clean",
+          "3. Set AWB Priority to 'White' in warm cafes to prevent muddy yellow skin",
+          "4. Set shutter to 1/50s (50Hz regions) or 1/60s (60Hz) to stop LED banding",
+          "5. Apply CineStill 800T or Neon Rain in Tab 1 for tungsten-neon separation"
+        ],
+        pitfalls_zh: [
+          "出现画面明暗滚动条纹时，立刻把快门从 1/60 改为 1/50 秒即可秒解！",
+          "借助橱窗玻璃或霓虹灯做侧逆光，让人脸朝向柔和亮源"
+        ],
+        pitfalls_en: [
+          "Seeing rolling dark bands indoors? Switch shutter from 1/60s to 1/50s!",
+          "Face your subject toward shop windows or soft neon signs for catchlights."
+        ]
+      },
+      {
+        id: "product_unbox",
+        icon: "📦",
+        title_zh: "桌面开箱 / 数码好物评测",
+        title_en: "Desktop Unboxing & Tech Review",
+        sub_zh: "凑近秒切产品对焦 · 前后景都清晰 · 商品零色差",
+        sub_en: "Instant closeup focus shift & true-to-life product colors",
+        topLooks: ["hasselblad_natural", "vlog_clean_rec", "cc_classic_chrome"],
+        dial_zh: "视频 M 档 + 一键产品展示设定",
+        dial_en: "Movie M + Product Showcase Set ON",
+        format_zh: {
+          zve10: "主讲 4K 30p / 特写慢动作 1080p 60p",
+          zve10m2: "主讲 4K 30p / 特写升格 4K 60p 10-bit",
+          a6700: "主讲 4K 30p / 丝滑特写 4K 60p·120p",
+          a7cm2: "主讲 4K 30p / 全画幅特写建议收光圈至 f/4~5.6"
+        },
+        exposure_zh: (b) => b === "a7cm2" ? "快门 1/60 · 全幅光圈收至 f/4~5.6 · 色温固定 5500K" : "快门 1/60 · 光圈收至 f/2.8~4.0 · 色温固定 5500K",
+        exposure_en: (b) => b === "a7cm2" ? "Shutter 1/60 · FF Aperture f/4–5.6 · WB Locked 5500K" : "Shutter 1/60 · Aperture f/2.8–4.0 · WB Locked 5500K",
+        steps_zh: (b) => [
+          (b === "zve10" || b === "zve10m2") ? "1. 按机身「产品展示快捷键」开启【产品展示设定】，举物到镜头前秒对焦" : "1. 开启 AF-C 广域/区对焦 + 灵敏度设为「5(响应)」，举起好物快速抓焦",
+          b === "a7cm2" ? "2. 全画幅近拍景深极浅，光圈请收小到 f/4.0~5.6，保证包装字迹前后都清晰" : "2. 光圈收小到 f/2.8~4.0，避免产品只有前面一个角清晰后面全糊",
+          "3. 白平衡手动锁死 5500K（与桌面常亮补光灯一致），确保商品零色差",
+          "4. B-Roll 特写切 60p 帧率（快门调 1/120），后期剪映放慢 50% 极其丝滑",
+          "5. 色彩用 Natural Medium-Format，金属/屏幕/织物纹理还原最准"
+        ],
+        steps_en: (b) => [
+          (b === "zve10" || b === "zve10m2") ? "1. Press the dedicated Product Showcase button for instant closeup focus" : "1. Set AF Transition Speed to 5–7 (Responsive) with Zone/Wide AF-C",
+          b === "a7cm2" ? "2. Stop full-frame lens down to f/4–5.6 so entire product stays sharp" : "2. Stop aperture to f/2.8–4.0 so front-to-back product edges stay crisp",
+          "3. Match fixed 5500K White Balance to your desk LED light for true colors",
+          "4. Shoot B-roll inserts at 60p (1/120s shutter) for buttery 50% slow-mo",
+          "5. Pair with Natural Medium-Format look for accurate industrial textures"
+        ],
+        pitfalls_zh: [
+          "拍完开箱切回纯人像口播时，记得关掉「产品展示」恢复人眼死锁追焦",
+          "手机/数码屏幕反光严重时，把桌面灯往侧面斜移 30° 即可彻底消反光"
+        ],
+        pitfalls_en: [
+          "Turn Product Showcase OFF after unboxing to restore sticky Eye-AF!",
+          "Angle desk lights 30° off-axis to eliminate harsh reflections on glossy screens."
+        ]
+      },
+      {
+        id: "cinema_log",
+        icon: "🎬",
+        title_zh: "电影感大片 / S-Log2 & S-Log3",
+        title_en: "Cinema Film & Log LUT Workflow",
+        sub_zh: "吃满传感器动态范围 · 搭配一键导出的 .cube LUT 出院线质感",
+        sub_en: "Max dynamic range paired with 1-click .cube 3D LUTs",
+        topLooks: ["kodak_2383_cine", "slog2_rec709_pro", "slog3_monitor"],
+        dial_zh: "视频 M 档 + Log 伽马辅助监看",
+        dial_en: "Movie M + Gamma Display Assist ON",
+        format_zh: {
+          zve10: "PP7 (S-Log2) 或 PP10 (HLG3) · 4K 24p 100M",
+          zve10m2: "Log 拍摄模式 S-Log3 · 10-bit 4:2:2 4K 24p",
+          a6700: "Log 拍摄模式 S-Log3 · 10-bit 4:2:2 4K 24p/60p",
+          a7cm2: "Log 拍摄模式 S-Log3 · 7K超采 10-bit 4:2:2 4K 24p"
+        },
+        exposure_zh: (b) => b === "zve10" ? "快门 1/50 · PP7 基准 ISO 500 (+1.3 EV 向右曝光)" : (b === "a7cm2" ? "快门 1/50 · S-Log3 双原生 ISO 800 / 3200 (+1.3 EV)" : "快门 1/50 · S-Log3 双原生 ISO 800 / 2500 (+1.3 EV)"),
+        exposure_en: (b) => b === "zve10" ? "1/50s · PP7 Base ISO 500 (+1.3 EV ETTR)" : (b === "a7cm2" ? "1/50s · S-Log3 Dual Base ISO 800 / 3200 (+1.3 EV)" : "1/50s · S-Log3 Dual Base ISO 800 / 2500 (+1.3 EV)"),
+        steps_zh: (b) => [
+          b === "zve10" ? "1. 8-bit 机身拍 Log 选 PP7 (S-Log2) 或更稳妥的 PP10 (HLG3)，千万别用 S-Log3" : "1. 开启 10-bit 4:2:2「Log 拍摄：灵活 ISO」，色彩空间 S-Gamut3.Cine",
+          b === "zve10" ? "2. ISO 从 500 起跳，测光表保持 +1.0~+1.7 EV（宁亮勿暗，压死暗部噪点）" : (b === "a7cm2" ? "2. 锁定双基准感光度：白天 ISO 800，暗光直跳 ISO 3200 噪点瞬间清零" : "2. 锁定双基准感光度：白天 ISO 800，暗光直跳 ISO 2500 噪点瞬间清零"),
+          b === "zve10" ? "3. 打开「伽马显示辅助 → S-Log2」，翻转屏实时恢复正常色彩预览" : "3. 把本网页导出的 .cube 拷进 SD 卡导入机身 User LUT，屏幕直看电影成片色！",
+          "4. 快门严格遵循 180° 法则：24p 配 1/50 秒，60p 配 1/125 秒",
+          "5. 进剪映/达芬奇一键套用 Tab 1 导出的 Print 2383 或 S-Log 还原 .cube"
+        ],
+        steps_en: (b) => [
+          b === "zve10" ? "1. On 8-bit ZV-E10, pick PP7 (S-Log2) or PP10 (HLG3) — avoid 8-bit S-Log3 banding" : "1. Enable 10-bit 4:2:2 Log Shooting (S-Gamut3.Cine / S-Log3)",
+          b === "zve10" ? "2. Base ISO 500, expose +1.3 EV to the right (never underexpose Log shadows)" : (b === "a7cm2" ? "2. Stick to Dual Base ISOs: ISO 800 daylight, jump straight to ISO 3200 at night" : "2. Stick to Dual Base ISOs: ISO 800 daylight, jump straight to ISO 2500 at night"),
+          b === "zve10" ? "3. Turn Gamma Display Assist ON so LCD preview isn't flat grey" : "3. Load our exported .cube LUT into your camera's User LUT slot for live cinema preview!",
+          "4. Follow 180° shutter rule: 24p → 1/50s, 60p → 1/125s (use VND outdoors)",
+          "5. Drop our exported .cube LUT onto your CapCut or DaVinci timeline"
+        ],
+        pitfalls_zh: [
+          "Log 模式最怕欠曝！拍暗后期硬拉全是噪点，拍亮一档后期压回来极其纯净",
+          "光线快速变化来不及调参时，切回直出配方或 HLG3 比硬拍 S-Log 更稳"
+        ],
+        pitfalls_en: [
+          "Never underexpose S-Log! Overexpose +1.0 to +1.7 EV and bring midtones down cleanly.",
+          "Lock White Balance manually (e.g., 5500K daylight / 3200K tungsten) before shooting Log."
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 5. STATE & PROCEDURAL BUILT-IN HD SAMPLE GENERATOR
+    // =========================================================================
+    const state = {
+      body: "zve10",
+      lookId: "portra_400_skin",
+      lookCat: "all",
+      splitPct: 50,
+      strengthPct: 100,
+      scopeMode: "normal",
+      tiltDeg: 0,
+      cheatGoalId: "talking_head",
+      mirrorH: false,
+      flip180: false,
+      showSafezone: true,
+      playingPrompter: false,
+      wpm: 210,
+      fontSize: 40,
+      sourceCanvas: document.createElement("canvas"),
+      previewOrigCanvas: document.createElement("canvas"),
+      previewGradedCanvas: document.createElement("canvas"),
+      fileName: "sample_portrait"
+    };
+
+    function showToast(msg) {
+      const box = document.getElementById("toastBox");
+      box.textContent = msg;
+      box.style.display = "block";
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { box.style.display = "none"; }, 3000);
+    }
+
+    function generateSampleScene(kind) {
+      const w = 1280, h = 854;
+      const c = state.sourceCanvas;
+      c.width = w; c.height = h;
+      const ctx = c.getContext("2d");
+
+      if (kind === "portrait") {
+        // Warm golden hour window portrait scene with skin tones, highlights & soft bokeh
+        const bg = ctx.createLinearGradient(0, 0, w, h);
+        bg.addColorStop(0, "#334155");
+        bg.addColorStop(0.55, "#7c5c4b");
+        bg.addColorStop(1, "#1e2433");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Bright golden window light & bokeh circles
+        const sun = ctx.createRadialGradient(w * 0.78, h * 0.22, 20, w * 0.78, h * 0.22, 420);
+        sun.addColorStop(0, "rgba(255, 247, 228, 0.98)");
+        sun.addColorStop(0.35, "rgba(255, 198, 130, 0.55)");
+        sun.addColorStop(1, "rgba(255, 150, 80, 0)");
+        ctx.fillStyle = sun;
+        ctx.fillRect(0, 0, w, h);
+
+        const bokehs = [[220,190,65,"rgba(255,210,150,0.22)"],[1040,480,85,"rgba(255,185,120,0.20)"],[310,640,95,"rgba(120,195,255,0.14)"],[960,180,52,"rgba(255,250,235,0.45)"]];
+        bokehs.forEach(([bx,by,br,col]) => {
+          ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.fillStyle = col; ctx.fill();
+        });
+
+        // Stylized creator silhouette + realistic warm skin face & catchlights (52-62 IRE band)
+        ctx.fillStyle = "#232a3b";
+        ctx.beginPath();
+        ctx.ellipse(w * 0.46, h * 0.92, 270, 230, 0, Math.PI, 0);
+        ctx.fill();
+
+        const skin = ctx.createRadialGradient(w * 0.48, h * 0.42, 24, w * 0.46, h * 0.45, 175);
+        skin.addColorStop(0, "#f5cbb3");
+        skin.addColorStop(0.55, "#dfa589");
+        skin.addColorStop(1, "#b5795f");
+        ctx.fillStyle = skin;
+        ctx.beginPath();
+        ctx.ellipse(w * 0.46, h * 0.45, 128, 162, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hair & Sony camera prop hint
+        ctx.fillStyle = "#1b191f";
+        ctx.beginPath();
+        ctx.arc(w * 0.46, h * 0.39, 134, Math.PI * 0.92, Math.PI * 2.08);
+        ctx.fill();
+
+        // Color checker swatches in corner for accurate LUT inspection
+        const swatches = ["#d9534f","#f0ad4e","#5cb85c","#428bca","#9b59b6","#f7f7f7"];
+        swatches.forEach((sc, idx) => {
+          ctx.fillStyle = sc;
+          ctx.fillRect(46 + idx * 46, h - 72, 38, 38);
+        });
+        state.fileName = "sample_golden_portrait";
+      } else if (kind === "street") {
+        // Rainy cyberpunk neon night street scene
+        const bg = ctx.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, "#090d1a");
+        bg.addColorStop(0.6, "#141e36");
+        bg.addColorStop(1, "#0b1320");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Buildings
+        ctx.fillStyle = "#0e1526";
+        ctx.fillRect(60, 90, 260, 560);
+        ctx.fillRect(920, 70, 300, 580);
+
+        // Bright neon signs (tests highlight roll-off on saturated cyan/amber/magenta!)
+        const signs = [
+          [130, 180, 170, 68, "#ff3b7f", "CAFE 24H"],
+          [950, 170, 210, 78, "#00f0ff", "CINEMA"],
+          [720, 290, 160, 56, "#ffb32b", "RAMEN"]
+        ];
+        signs.forEach(([sx, sy, sw, sh, col, txt]) => {
+          ctx.save();
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 38;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 4;
+          ctx.fillStyle = col;
+          ctx.fillRect(sx, sy, sw, sh);
+          ctx.strokeRect(sx + 5, sy + 5, sw - 10, sh - 10);
+          ctx.fillStyle = "#fff";
+          ctx.font = "900 26px sans-serif";
+          ctx.fillText(txt, sx + 22, sy + 44);
+          ctx.restore();
+
+          // Wet asphalt reflection
+          const ref = ctx.createLinearGradient(0, h * 0.72, 0, h);
+          ref.addColorStop(0, col + "88");
+          ref.addColorStop(1, "transparent");
+          ctx.fillStyle = ref;
+          ctx.fillRect(sx, h * 0.72, sw, h * 0.28);
+        });
+        state.fileName = "sample_neon_street";
+      } else {
+        // High-contrast bright daylight sky (intentionally ~8% clipped highlights to demo Doctor EV warning!)
+        const sky = ctx.createLinearGradient(0, 0, 0, h * 0.62);
+        sky.addColorStop(0, "#5ea9ff");
+        sky.addColorStop(0.55, "#b8dcff");
+        sky.addColorStop(1, "#ffffff");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h * 0.62);
+
+        // Bright sun & clouds (>96 IRE region)
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(w * 0.72, h * 0.23, 130, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(w * 0.32, h * 0.28, 85, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(w * 0.40, h * 0.27, 95, 0, Math.PI * 2); ctx.fill();
+
+        // Mountain & emerald foliage foreground
+        ctx.fillStyle = "#2b463c";
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.62); ctx.lineTo(w * 0.34, h * 0.38); ctx.lineTo(w * 0.68, h * 0.62);
+        ctx.fill();
+        ctx.fillStyle = "#1f3a33";
+        ctx.fillRect(0, h * 0.62, w, h * 0.38);
+        state.fileName = "sample_bright_daylight";
+      }
+
+      preparePreviewBuffers();
+    }
+
+    // =========================================================================
+    // 6. PIXEL GRADING, EXPOSURE DOCTOR, FALSE-COLOR, ZEBRA & DUAL HUD
+    // =========================================================================
+    function preparePreviewBuffers() {
+      const src = state.sourceCanvas;
+      const maxW = 960;
+      const scale = src.width > maxW ? maxW / src.width : 1;
+      const pw = Math.max(160, Math.round(src.width * scale));
+      const ph = Math.max(120, Math.round(src.height * scale));
+
+      state.previewOrigCanvas.width = pw;
+      state.previewOrigCanvas.height = ph;
+      const octx = state.previewOrigCanvas.getContext("2d", { willReadFrequently: true });
+      octx.drawImage(src, 0, 0, pw, ph);
+
+      state.previewGradedCanvas.width = pw;
+      state.previewGradedCanvas.height = ph;
+
+      document.getElementById("photoMetaLabel").textContent = `${src.width}×${src.height} · ${state.fileName}`;
+      runPhotoDoctor();
+      applyLookToPreview();
+    }
+
+    function gradeImageData(srcData, dstData, look, strength01) {
+      const s = srcData.data;
+      const d = dstData.data;
+      const m0 = look.mat3x3[0] / 1024, m1 = look.mat3x3[1] / 1024, m2 = look.mat3x3[2] / 1024;
+      const m3 = look.mat3x3[3] / 1024, m4 = look.mat3x3[4] / 1024, m5 = look.mat3x3[5] / 1024;
+      const m6 = look.mat3x3[6] / 1024, m7 = look.mat3x3[7] / 1024, m8 = look.mat3x3[8] / 1024;
+      const lut = look.lut256;
+      const mix = strength01;
+      const inv = 1.0 - mix;
+
+      for (let i = 0, n = s.length; i < n; i += 4) {
+        const r = s[i], g = s[i + 1], b = s[i + 2];
+        let rr = m0 * r + m1 * g + m2 * b;
+        let gg = m3 * r + m4 * g + m5 * b;
+        let bb = m6 * r + m7 * g + m8 * b;
+        rr = lut[rr < 0 ? 0 : (rr > 255 ? 255 : rr | 0)];
+        gg = lut[gg < 0 ? 0 : (gg > 255 ? 255 : gg | 0)];
+        bb = lut[bb < 0 ? 0 : (bb > 255 ? 255 : bb | 0)];
+        if (mix >= 0.999) {
+          d[i] = rr; d[i + 1] = gg; d[i + 2] = bb; d[i + 3] = 255;
+        } else {
+          d[i] = (r * inv + rr * mix) | 0;
+          d[i + 1] = (g * inv + gg * mix) | 0;
+          d[i + 2] = (b * inv + bb * mix) | 0;
+          d[i + 3] = 255;
+        }
+      }
+    }
+
+    function runPhotoDoctor() {
+      const oc = state.previewOrigCanvas;
+      const imgData = oc.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, oc.width, oc.height);
+      const d = imgData.data;
+      const total = oc.width * oc.height;
+      let sumLuma = 0, crushed = 0, skin = 0, clipped = 0;
+
+      for (let i = 0; i < d.length; i += 4) {
+        const luma = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) | 0;
+        sumLuma += luma;
+        if (luma < 13) crushed++;
+        else if (luma >= 133 && luma <= 159) skin++;
+        if (luma >= 245) clipped++;
+      }
+
+      const meanIre = ((sumLuma / total) / 255.0) * 100.0;
+      const clipPct = (clipped * 100.0) / total;
+      const crushPct = (crushed * 100.0) / total;
+      const skinPct = (skin * 100.0) / total;
+
+      let score = 94;
+      let headline = lang === "zh" ? "✅ 曝光均衡健康，挑一款喜欢的胶片色即可直出！" : "✅ Clean balanced exposure — pick any film look below!";
+      const tips = [];
+      let topIds = ["cc_classic_chrome", "hasselblad_natural", "jp_airy_blue"];
+      const bodyObj = CAMERA_PROFILES[state.body];
+
+      if (clipPct > 4.0) {
+        score -= Math.min(36, Math.round(clipPct * 2.1));
+        const ev = clipPct > 9 ? "-0.7 EV" : "-0.3 EV";
+        headline = lang === "zh"
+          ? `⚠️ 检测到高光过曝 (${clipPct.toFixed(1)}% 死白)，已自动匹配高光软肩配方`
+          : `⚠️ Highlight clipping (${clipPct.toFixed(1)}%) — soft roll-off looks matched`;
+        tips.push(lang === "zh"
+          ? `☀️ 亮部溢出 ${clipPct.toFixed(1)}%：在 ${bodyObj.name} 上把曝光补偿向左拧 ${ev}，并开启机身斑马线 95+ / 100+。`
+          : `☀️ Highlights clipped ${clipPct.toFixed(1)}%: dial ${ev} exposure comp on ${bodyObj.name} and enable Zebra 95+.`);
+        topIds = ["gr_pos_rolloff", "cc_classic_chrome", "fuji_eterna_cinema"];
+      } else if (crushPct > 16.0 || meanIre < 29.0) {
+        score -= 19;
+        headline = lang === "zh"
+          ? "🌙 画面整体偏暗，已自动推荐暗部通透低噪点胶片色"
+          : "🌙 Underexposed frame — shadow-lifting cinema looks recommended";
+        tips.push(lang === "zh"
+          ? `🔦 暗部死黑占比 ${crushPct.toFixed(1)}%：建议开大光圈至 f/1.4~1.8 或加一盏柔光补光灯。`
+          : `🔦 Shadows crushed (${crushPct.toFixed(1)}%): open aperture to f/1.4–1.8 or add +0.7 EV key light.`);
+        topIds = ["cinestill_800t", "cyberpunk_rain", "kodak_2383_cine"];
+      } else {
+        tips.push(lang === "zh"
+          ? `✨ 动态范围非常健康（高光溢出仅 ${clipPct.toFixed(1)}%），完美适配 ${bodyObj.name} 直出。`
+          : `✨ Healthy dynamic range (highlight clip only ${clipPct.toFixed(1)}%) on ${bodyObj.name}.`);
+      }
+
+      if (skinPct >= 8.5) {
+        tips.push(lang === "zh"
+          ? `😊 黄金肤色区间占比 ${skinPct.toFixed(1)}%：已激活「防发红肤色护盾」，避免索尼暖光下脸色发橘发红。`
+          : `😊 Skin sweet-spot ${skinPct.toFixed(1)}%: Anti-Red Skin Guard active for clean natural portraits.`);
+        if (clipPct <= 4.0 && meanIre >= 29.0) {
+          topIds = ["portra_400_skin", "sunset_golden_hour", "vlog_clean_rec"];
+        }
+      } else {
+        tips.push(lang === "zh" ? `💡 ${bodyObj.log_advice_zh}` : `💡 ${bodyObj.log_advice_en}`);
+      }
+
+      score = Math.max(48, Math.min(99, score));
+      document.getElementById("healthScoreNum").textContent = String(score);
+      const ring = document.getElementById("healthScoreRing");
+      const ringCol = score >= 82 ? "#10b981" : (score >= 68 ? "#f59e0b" : "#ef4444");
+      ring.style.borderColor = ringCol;
+      ring.style.color = ringCol;
+
+      document.getElementById("doctorHeadline").textContent = headline;
+      document.getElementById("activeBodyPill").textContent = bodyObj.name;
+      document.getElementById("mMeanIre").textContent = meanIre.toFixed(1);
+      const clipEl = document.getElementById("mClipPct");
+      clipEl.textContent = clipPct.toFixed(1) + "%";
+      clipEl.style.color = clipPct > 4.0 ? "#ef4444" : "#34d399";
+      document.getElementById("mCrushPct").textContent = crushPct.toFixed(1) + "%";
+      document.getElementById("mSkinPct").textContent = skinPct.toFixed(1) + "%";
+
+      const ul = document.getElementById("doctorTipsList");
+      ul.innerHTML = "";
+      tips.forEach(t => {
+        const li = document.createElement("li");
+        li.textContent = t;
+        ul.appendChild(li);
+      });
+
+      const pills = document.getElementById("top3Pills");
+      pills.innerHTML = "";
+      topIds.forEach(id => {
+        const lk = LOOKS_BY_ID[id];
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn btn-sm " + (state.lookId === id ? "btn-primary" : "");
+        b.textContent = `🎞️ ${lk.name}`;
+        b.onclick = () => selectLook(id);
+        pills.appendChild(b);
+      });
+    }
+
+    function applyLookToPreview() {
+      const oc = state.previewOrigCanvas;
+      const gc = state.previewGradedCanvas;
+      const octx = oc.getContext("2d", { willReadFrequently: true });
+      const gctx = gc.getContext("2d", { willReadFrequently: true });
+      const srcData = octx.getImageData(0, 0, oc.width, oc.height);
+      const dstData = gctx.createImageData(oc.width, oc.height);
+      const look = LOOKS_BY_ID[state.lookId] || SIGNATURE_LOOKS[0];
+
+      gradeImageData(srcData, dstData, look, state.strengthPct / 100.0);
+      gctx.putImageData(dstData, 0, 0);
+
+      renderSplitMonitor(dstData);
+      renderHistogramHUD(dstData);
+      renderHorizonHUD();
+      document.getElementById("currentLookBadge").textContent = `${look.short} · ${look.name}`;
+    }
+
+    function renderSplitMonitor(gradedImageData) {
+      const pc = document.getElementById("previewCanvas");
+      const oc = state.previewOrigCanvas;
+      const gc = state.previewGradedCanvas;
+      if (pc.width !== oc.width || pc.height !== oc.height) {
+        pc.width = oc.width;
+        pc.height = oc.height;
+      }
+      const ctx = pc.getContext("2d");
+      const w = pc.width, h = pc.height;
+
+      if (state.scopeMode !== "normal") {
+        // Render Zebra 95+ or False-Color IRE directly on graded frame
+        const scopeImg = ctx.createImageData(w, h);
+        const s = gradedImageData.data;
+        const d = scopeImg.data;
+        for (let i = 0, p = 0; i < s.length; i += 4, p++) {
+          const r = s[i], g = s[i + 1], b = s[i + 2];
+          const ire = ((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0) * 100.0;
+          if (state.scopeMode === "zebra") {
+            const x = p % w, y = (p / w) | 0;
+            if (ire >= 95.0 && ((x + y) % 10 < 5)) {
+              d[i] = 255; d[i+1] = 48; d[i+2] = 48; d[i+3] = 255;
+            } else {
+              d[i] = r; d[i+1] = g; d[i+2] = b; d[i+3] = 255;
+            }
+          } else {
+            // Broadcast False Color IRE map matching FALSECOLOR.TXT
+            if (ire < 5) { d[i]=85; d[i+1]=0; d[i+2]=170; }
+            else if (ire < 18) { d[i]=0; d[i+1]=68; d[i+2]=255; }
+            else if (ire >= 38 && ire <= 48) { d[i]=0; d[i+1]=170; d[i+2]=85; }
+            else if (ire >= 52 && ire <= 62) { d[i]=255; d[i+1]=153; d[i+2]=204; }
+            else if (ire >= 88 && ire < 96) { d[i]=255; d[i+1]=170; d[i+2]=0; }
+            else if (ire >= 96) { d[i]=255; d[i+1]=0; d[i+2]=0; }
+            else { const v = (ire * 2.55) | 0; d[i]=v; d[i+1]=v; d[i+2]=v; }
+            d[i+3] = 255;
+          }
+        }
+        ctx.putImageData(scopeImg, 0, 0);
+        return;
+      }
+
+      const splitX = Math.round((state.splitPct / 100.0) * w);
+      ctx.drawImage(gc, 0, 0);
+      if (splitX > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, splitX, h);
+        ctx.clip();
+        ctx.drawImage(oc, 0, 0);
+        ctx.restore();
+      }
+
+      // Crisp split curtain line & handle
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(splitX, 0);
+      ctx.lineTo(splitX, h);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ff6b2b";
+      ctx.beginPath();
+      ctx.arc(splitX, h * 0.5, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("↔", splitX, h * 0.5);
+    }
+
+    function renderHistogramHUD(imgData) {
+      const hc = document.getElementById("histCanvas");
+      const ctx = hc.getContext("2d");
+      const w = hc.width, h = hc.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const binsL = new Uint32Array(32);
+      const binsR = new Uint32Array(32);
+      const binsG = new Uint32Array(32);
+      const binsB = new Uint32Array(32);
+      const d = imgData.data;
+      let clipped = 0;
+      const total = d.length / 4;
+
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const l = (0.2126 * r + 0.7152 * g + 0.0722 * b) | 0;
+        if (l >= 245) clipped++;
+        binsL[l >> 3]++;
+        binsR[r >> 3]++;
+        binsG[g >> 3]++;
+        binsB[b >> 3]++;
+      }
+
+      let peak = 1;
+      for (let i = 0; i < 32; i++) {
+        if (binsL[i] > peak) peak = binsL[i];
+      }
+
+      // Grid lines
+      ctx.strokeStyle = "rgba(255,255,255,0.07)";
+      ctx.lineWidth = 1;
+      for (let g = 1; g < 4; g++) {
+        ctx.beginPath(); ctx.moveTo((w * g) / 4, 0); ctx.lineTo((w * g) / 4, h); ctx.stroke();
+      }
+
+      // 32 Luma HUD bars
+      const bw = w / 32;
+      for (let i = 0; i < 32; i++) {
+        const bh = Math.min(h - 6, (binsL[i] / peak) * (h - 10));
+        ctx.fillStyle = i >= 30 ? "rgba(239, 68, 68, 0.78)" : "rgba(226, 232, 240, 0.36)";
+        ctx.fillRect(i * bw + 1, h - bh, bw - 2, bh);
+      }
+
+      // R/G/B overlay polylines
+      const drawChannel = (arr, col) => {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = 0; i < 32; i++) {
+          const x = i * bw + bw * 0.5;
+          const y = h - Math.min(h - 4, (arr[i] / peak) * (h - 10));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+      drawChannel(binsR, "#f87171");
+      drawChannel(binsG, "#34d399");
+      drawChannel(binsB, "#38bdf8");
+
+      const clipPct = (clipped * 100.0) / Math.max(1, total);
+      const badge = document.getElementById("histClipBadge");
+      badge.textContent = `CLIP ${clipPct.toFixed(1)}%`;
+      badge.style.color = clipPct > 2.5 ? "#f87171" : "#34d399";
+    }
+
+    function renderHorizonHUD() {
+      const c = document.getElementById("horizonCanvas");
+      const ctx = c.getContext("2d");
+      const w = c.width, h = c.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w / 2, cy = h / 2;
+      const rad = (state.tiltDeg * Math.PI) / 180.0;
+      const isLevel = Math.abs(state.tiltDeg) <= 1.0;
+      const hudCol = isLevel ? "#10b981" : "#f59e0b";
+
+      // Outer reticle ring
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, cy, 38, 0, Math.PI * 2); ctx.stroke();
+
+      // Fixed reference brackets
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 72, cy); ctx.lineTo(cx - 46, cy);
+      ctx.moveTo(cx + 46, cy); ctx.lineTo(cx + 72, cy);
+      ctx.stroke();
+
+      // Tilting artificial horizon bar
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rad);
+      ctx.strokeStyle = hudCol;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-40, 0); ctx.lineTo(-10, 0);
+      ctx.moveTo(10, 0); ctx.lineTo(40, 0);
+      ctx.stroke();
+      ctx.fillStyle = hudCol;
+      ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = hudCol;
+      ctx.font = "bold 11px monospace";
+      ctx.fillText(isLevel ? "LEVEL LOCKED" : "TILT WARN", 10, h - 8);
+    }
+
+    // =========================================================================
+    // 7. EXPORTS: FULL-RES GRADED JPG & STANDARD 17x17x17 .CUBE 3D LUT
+    // =========================================================================
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function exportFullResGradedJpg() {
+      const src = state.sourceCanvas;
+      const out = document.createElement("canvas");
+      out.width = src.width;
+      out.height = src.height;
+      const sctx = src.getContext("2d", { willReadFrequently: true });
+      const octx = out.getContext("2d");
+      const srcData = sctx.getImageData(0, 0, src.width, src.height);
+      const dstData = octx.createImageData(src.width, src.height);
+      const look = LOOKS_BY_ID[state.lookId] || SIGNATURE_LOOKS[0];
+
+      gradeImageData(srcData, dstData, look, state.strengthPct / 100.0);
+      octx.putImageData(dstData, 0, 0);
+
+      out.toBlob(blob => {
+        if (!blob) return;
+        const fname = `${state.fileName}_${look.id}.jpg`;
+        downloadBlob(blob, fname);
+        showToast(lang === "zh" ? `✅ 已下载原尺寸调色大图: ${fname}` : `✅ Downloaded Full-Res JPG: ${fname}`);
+      }, "image/jpeg", 0.95);
+    }
+
+    function buildCubeText(look, size = 17) {
+      const m = look.mat3x3.map(v => v / 1024.0);
+      const lines = [
+        `TITLE "${look.name}"`,
+        `# Generated by ZVE10-CreatorOS Live Web Studio (${look.id})`,
+        `# Highlight-Safe Soft Roll-Off (${look.rolloff}) | Skin Guard: ${look.skinGuard}`,
+        `LUT_3D_SIZE ${size}`,
+        "DOMAIN_MIN 0.0 0.0 0.0",
+        "DOMAIN_MAX 1.0 1.0 1.0"
+      ];
+      for (let bi = 0; bi < size; bi++) {
+        const b = bi / (size - 1);
+        for (let gi = 0; gi < size; gi++) {
+          const g = gi / (size - 1);
+          for (let ri = 0; ri < size; ri++) {
+            const r = ri / (size - 1);
+            let rr = Math.max(0, Math.min(1, m[0] * r + m[1] * g + m[2] * b));
+            let gg = Math.max(0, Math.min(1, m[3] * r + m[4] * g + m[5] * b));
+            let bb = Math.max(0, Math.min(1, m[6] * r + m[7] * g + m[8] * b));
+            rr = look.gamma96[Math.round(rr * 95)] / 4095.0;
+            gg = look.gamma96[Math.round(gg * 95)] / 4095.0;
+            bb = look.gamma96[Math.round(bb * 95)] / 4095.0;
+            lines.push(`${rr.toFixed(5)} ${gg.toFixed(5)} ${bb.toFixed(5)}`);
+          }
+        }
+      }
+      return lines.join("\n") + "\n";
+    }
+
+    function exportCurrentCubeLut() {
+      const look = LOOKS_BY_ID[state.lookId] || SIGNATURE_LOOKS[0];
+      const cubeStr = buildCubeText(look, 17);
+      const blob = new Blob([cubeStr], { type: "text/plain;charset=utf-8" });
+      const fname = `${look.id}.cube`;
+      downloadBlob(blob, fname);
+      showToast(lang === "zh" ? `🎞️ 已导出 3D LUT: ${fname}（可拖入剪映/达芬奇/机身LUT）` : `🎞️ Exported 3D LUT: ${fname}`);
+    }
+
+    // =========================================================================
+    // 8. TAB 2: 1080x1920 PHONE COPY-SETTINGS CHEAT CARD CANVAS GENERATOR
+    // =========================================================================
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function wrapCanvasLines(ctx, text, maxW) {
+      const lines = [];
+      let cur = "";
+      for (const ch of text) {
+        const test = cur + ch;
+        if (ctx.measureText(test).width > maxW && cur.length > 0) {
+          lines.push(cur);
+          cur = ch;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    }
+
+    function renderCheatCardCanvas() {
+      const c = document.getElementById("cheatCanvas");
+      const ctx = c.getContext("2d");
+      const W = 1080, H = 1920;
+      const body = CAMERA_PROFILES[state.body];
+      const sc = SCENARIOS.find(s => s.id === state.cheatGoalId) || SCENARIOS[0];
+      const isZh = lang === "zh";
+
+      // Studio dark gradient background
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#0b101b");
+      bg.addColorStop(0.5, "#131c2e");
+      bg.addColorStop(1, "#090d16");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Top Sony Alpha orange glow bar
+      const topGlow = ctx.createLinearGradient(0, 0, W, 0);
+      topGlow.addColorStop(0, "#ff6b2b");
+      topGlow.addColorStop(1, "#fb923c");
+      ctx.fillStyle = topGlow;
+      ctx.fillRect(0, 0, W, 16);
+
+      // Header Pill
+      roundRect(ctx, 64, 62, 430, 52, 26);
+      ctx.fillStyle = "rgba(255, 107, 43, 0.18)";
+      ctx.fill();
+      ctx.strokeStyle = "#ff6b2b";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#ff9666";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText(isZh ? `📷 ${body.name} 随身抄作业卡` : `📷 ${body.name} Setup Card`, 92, 96);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 22px monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(isZh ? body.badge_zh : body.badge_en, W - 64, 96);
+      ctx.textAlign = "left";
+
+      // Main Scenario Title
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 58px sans-serif";
+      ctx.fillText(`${sc.icon} ${isZh ? sc.title_zh : sc.title_en}`, 64, 195);
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 28px sans-serif";
+      ctx.fillText(isZh ? sc.sub_zh : sc.sub_en, 64, 246);
+
+      // Core Exposure Spec Box
+      roundRect(ctx, 64, 286, W - 128, 250, 26);
+      ctx.fillStyle = "#172236";
+      ctx.fill();
+      ctx.strokeStyle = "#2c3d5e";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const expFormula = typeof sc.exposure_zh === "function"
+        ? (isZh ? sc.exposure_zh(state.body) : sc.exposure_en(state.body))
+        : (isZh ? sc.exposure_zh : sc.exposure_en);
+      const fmtText = sc.format_zh[state.body];
+
+      const rows = [
+        [isZh ? "模式拨盘" : "Mode Dial", isZh ? sc.dial_zh : sc.dial_en, "#ff8f5e"],
+        [isZh ? "录制规格" : "Format", fmtText, "#34d399"],
+        [isZh ? "黄金曝光" : "Exposure", expFormula, "#facc15"]
+      ];
+      rows.forEach(([k, v, col], idx) => {
+        const ry = 344 + idx * 72;
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "bold 25px sans-serif";
+        ctx.fillText(k, 98, ry);
+        ctx.fillStyle = col;
+        ctx.font = "bold 27px sans-serif";
+        ctx.fillText(v, 246, ry);
+      });
+
+      // 5 Step-by-Step Sony Menu Box
+      roundRect(ctx, 64, 570, W - 128, 740, 26);
+      ctx.fillStyle = "#131b2b";
+      ctx.fill();
+      ctx.strokeStyle = "#273552";
+      ctx.stroke();
+
+      ctx.fillStyle = "#ff824a";
+      ctx.font = "900 32px sans-serif";
+      ctx.fillText(isZh ? `⚙️ 按顺序照着调 (${body.menu_root_zh})` : `⚙️ Step-by-Step (${body.menu_root_en})`, 96, 628);
+
+      const steps = isZh ? sc.steps_zh(state.body) : sc.steps_en(state.body);
+      let curY = 692;
+      ctx.fillStyle = "#f1f5f9";
+      ctx.font = "600 27px sans-serif";
+      steps.forEach(st => {
+        const wrapped = wrapCanvasLines(ctx, st, W - 200);
+        wrapped.forEach((ln, li) => {
+          ctx.fillText(ln, li === 0 ? 96 : 130, curY);
+          curY += 40;
+        });
+        curY += 24;
+      });
+
+      // Recommended Film Looks Box
+      roundRect(ctx, 64, 1344, W - 128, 165, 24);
+      ctx.fillStyle = "rgba(16, 185, 129, 0.11)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.4)";
+      ctx.stroke();
+      ctx.fillStyle = "#34d399";
+      ctx.font = "900 28px sans-serif";
+      ctx.fillText(isZh ? "🎞️ 推荐配套防过曝胶片 LUT" : "🎞️ Matched Highlight-Safe Film LUTs", 96, 1398);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 26px sans-serif";
+      const lookNames = sc.topLooks.map(id => LOOKS_BY_ID[id].name).join("  ·  ");
+      ctx.fillText(lookNames, 96, 1450);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "22px sans-serif";
+      ctx.fillText(isZh ? body.user_lut_note_zh : body.user_lut_note_en, 96, 1488);
+
+      // Pitfalls Box
+      roundRect(ctx, 64, 1540, W - 128, 250, 24);
+      ctx.fillStyle = "rgba(245, 158, 11, 0.10)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.42)";
+      ctx.stroke();
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "900 29px sans-serif";
+      ctx.fillText(isZh ? "⚠️ 新手出门前必看防翻车提醒" : "⚠️ On-Set Pitfall Checklist", 96, 1594);
+
+      const pits = isZh ? sc.pitfalls_zh : sc.pitfalls_en;
+      let py = 1646;
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 25px sans-serif";
+      pits.forEach(p => {
+        const wrapped = wrapCanvasLines(ctx, "• " + p, W - 200);
+        wrapped.forEach(ln => {
+          ctx.fillText(ln, 96, py);
+          py += 38;
+        });
+        py += 12;
+      });
+
+      // Footer Watermark
+      ctx.fillStyle = "#64748b";
+      ctx.font = "bold 22px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("ZVE10-CreatorOS v4.2 Live Web Studio · richardomrmu.github.io/ZVE10-CreatorOS", W / 2, 1862);
+      ctx.textAlign = "left";
+    }
+
+    // =========================================================================
+    // 9. TAB 3: FLIP-SCREEN TELEPROMPTER + CAPCUT .SRT & DAVINCI .EDL
+    // =========================================================================
+    const SAMPLE_SCRIPTS = {
+      vlog_zh: "大家好！今天分享 3 个超省心的索尼微单直出小技巧。\n---\n第一招：大晴天把曝光补偿向左降 0.3 到 0.7 档，天空云朵立刻有层次。\n---\n第二招：室内拍口播把白平衡手动固定在 5400K，肤色通透不发黄。\n---\n第三招：打开本网页提词器镜像模式，盯着镜头读词一镜到底不卡壳！",
+      unbox_zh: "今天开箱桌面上的这件数码新装备，先看它的外观做工与重量手感。\n---\n开启机身产品展示对焦模式，把细节凑到镜头前，一秒锁定焦点不拉风箱。\n---\n总结三个最值得入手的亮点和一个真实使用注意点，我们直接看实测画面！",
+      vlog_en: "Hey everyone! Today I am sharing 3 foolproof Sony camera tricks for clean direct-to-social video.\n---\nTip one: dial exposure compensation down minus 0.3 EV outdoors to protect bright sky highlights.\n---\nTip two: lock white balance at 5400 Kelvin indoors so skin tones never drift orange or blue.\n---\nTip three: flip on our mirror teleprompter and export ready-to-edit CapCut SRT subtitles in one click!",
+      unbox_en: "Welcome back! Let us unbox this new desk gadget and check out its build quality up close.\n---\nWith Product Showcase autofocus enabled and aperture at f/4, every closeup edge stays razor sharp.\n---\nHere are the top three real-world upgrades after a full week of daily creator testing!"
+    };
+
+    function slicePrompterScript(rawText, wpm) {
+      const blocks = rawText.split(/\n\s*---+\s*\n|\n+/).map(s => s.trim()).filter(Boolean);
+      const slides = [];
+      let cursor = 0;
+      const charsPerSec = Math.max(1.5, wpm / 60.0);
+
+      blocks.forEach((line, idx) => {
+        // Weighted spoken unit count (CJK char = 1 unit, English word = 1 unit)
+        const cjkCount = (line.match(/[\u4e00-\u9fff]/g) || []).length;
+        const enWords = (line.replace(/[\u4e00-\u9fff]/g, " ").trim().split(/\s+/).filter(Boolean)).length;
+        const units = Math.max(2, cjkCount + enWords);
+        const dur = Math.max(1.8, Number((units / charsPerSec).toFixed(2)));
+        slides.push({
+          index: idx + 1,
+          text: line,
+          units,
+          startSec: cursor,
+          endSec: Number((cursor + dur).toFixed(2)),
+          duration: dur
+        });
+        cursor += dur;
+      });
+      return { slides, totalSec: Number(cursor.toFixed(1)), totalUnits: slides.reduce((a, b) => a + b.units, 0) };
+    }
+
+    function fmtSrtTime(sec) {
+      const ms = Math.round(sec * 1000);
+      const h = Math.floor(ms / 3600000);
+      const m = Math.floor((ms % 3600000) / 60000);
+      const s = Math.floor((ms % 60000) / 1000);
+      const rem = ms % 1000;
+      return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")},${String(rem).padStart(3,"0")}`;
+    }
+
+    function fmtEdlTimecode(sec, fps = 30) {
+      const totalFrames = Math.round(sec * fps);
+      const f = totalFrames % fps;
+      const totalSec = Math.floor(totalFrames / fps);
+      const s = totalSec % 60;
+      const m = Math.floor((totalSec % 3600) / 60);
+      const h = Math.floor(totalSec / 3600) + 1; // Standard 01:00:00:00 timeline start
+      return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}:${String(f).padStart(2,"0")}`;
+    }
+
+    function buildSrtContent(plan) {
+      return plan.slides.map(s => `${s.index}\n${fmtSrtTime(s.startSec)} --> ${fmtSrtTime(s.endSec)}\n${s.text}\n`).join("\n");
+    }
+
+    function buildEdlContent(plan) {
+      const lines = ["TITLE: ZVE10_CreatorOS_Prompter_Markers", "FCM: NON-DROP FRAME", ""];
+      plan.slides.forEach(s => {
+        const tcIn = fmtEdlTimecode(s.startSec);
+        const tcOut = fmtEdlTimecode(s.startSec + 1 / 30);
+        const num = String(s.index).padStart(3, "0");
+        const cleanNote = s.text.replace(/[\r\n|]+/g, " ").slice(0, 60);
+        lines.push(`${num}  001      V     C        ${tcIn} ${tcOut} ${tcIn} ${tcOut}`);
+        lines.push(` |C:ResolveColorBlue |M:Slide_${num} - ${cleanNote} |D:1`);
+        lines.push("");
+      });
+      return lines.join("\n");
+    }
+
+    function updatePrompterUI() {
+      const text = document.getElementById("prompterInput").value;
+      const plan = slicePrompterScript(text, state.wpm);
+      const contentEl = document.getElementById("prompterContent");
+      contentEl.textContent = plan.slides.map(s => s.text).join("\n\n");
+      contentEl.style.fontSize = `${state.fontSize}px`;
+
+      const sx = state.mirrorH ? -1 : 1;
+      const sy = state.flip180 ? -1 : 1;
+      contentEl.style.transform = `scale(${sx}, ${sy})`;
+
+      document.getElementById("prompterSafezoneGuide").style.display = state.showSafezone ? "block" : "none";
+
+      const statsEl = document.getElementById("prompterStatsBar");
+      statsEl.textContent = lang === "zh"
+        ? `📊 共切分 ${plan.slides.length} 段字幕卡 · ${plan.totalUnits} 字词 · 预计口播时长 ${plan.totalSec} 秒（可直接导出剪映 .SRT 自动对齐字幕）`
+        : `📊 ${plan.slides.length} timed subtitle cards · ${plan.totalUnits} spoken units · Est. duration ${plan.totalSec}s`;
+
+      document.getElementById("toggleMirrorHBtn").textContent = lang === "zh"
+        ? `↔ 水平镜像 (分光提词镜): ${state.mirrorH ? "开" : "关"}`
+        : `↔ Horizontal Mirror: ${state.mirrorH ? "ON" : "OFF"}`;
+      document.getElementById("toggleFlip180Btn").textContent = lang === "zh"
+        ? `🔄 180° 倒置翻转: ${state.flip180 ? "开" : "关"}`
+        : `🔄 180° Flip: ${state.flip180 ? "ON" : "OFF"}`;
+      document.getElementById("toggleSafezoneBtn").textContent = lang === "zh"
+        ? `📱 9:16 竖屏安全区框: ${state.showSafezone ? "开" : "关"}`
+        : `📱 9:16 Safe-Zone Guide: ${state.showSafezone ? "ON" : "OFF"}`;
+    }
+
+    let lastAnimTs = 0;
+    function prompterTick(ts) {
+      if (!state.playingPrompter) return;
+      if (!lastAnimTs) lastAnimTs = ts;
+      const dt = (ts - lastAnimTs) / 1000.0;
+      lastAnimTs = ts;
+      const vp = document.getElementById("prompterViewport");
+      const pxPerSec = (state.wpm / 210.0) * (state.fontSize * 1.45);
+      vp.scrollTop += pxPerSec * dt;
+      if (vp.scrollTop + vp.clientHeight >= vp.scrollHeight - 2) {
+        togglePrompterPlay(false);
+        return;
+      }
+      requestAnimationFrame(prompterTick);
+    }
+
+    function togglePrompterPlay(force) {
+      state.playingPrompter = typeof force === "boolean" ? force : !state.playingPrompter;
+      lastAnimTs = 0;
+      const btn = document.getElementById("prompterPlayBtn");
+      btn.textContent = state.playingPrompter
+        ? (lang === "zh" ? "⏸ 暂停滚动 (Space)" : "⏸ Pause (Space)")
+        : (lang === "zh" ? "▶ 开始滚动 (Space)" : "▶ Start Scroll (Space)");
+      if (state.playingPrompter) requestAnimationFrame(prompterTick);
+    }
+
+    // =========================================================================
+    // 10. TAB 4: PURE-JS CRC32, SHA-256, ZPLOOK01/ZPPOS01 & .ZIP BUILDER
+    // =========================================================================
+    const CRC_TABLE = (() => {
+      const t = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        t[i] = c >>> 0;
+      }
+      return t;
+    })();
+
+    function crc32Bytes(u8) {
+      let crc = 0xFFFFFFFF;
+      for (let i = 0; i < u8.length; i++) {
+        crc = CRC_TABLE[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+      }
+      return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    // Pure-JS SHA-256 (works identically on https://, http://, and file:// offline!)
+    function sha256Hex(u8) {
+      const K = new Uint32Array([
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+      ]);
+      const bitLen = u8.length * 8;
+      const padLen = (((u8.length + 9 + 63) >> 6) << 6);
+      const buf = new Uint8Array(padLen);
+      buf.set(u8);
+      buf[u8.length] = 0x80;
+      const dv = new DataView(buf.buffer);
+      dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+      dv.setUint32(padLen - 4, bitLen >>> 0, false);
+
+      let h0=0x6a09e667, h1=0xbb67ae85, h2=0x3c6ef372, h3=0xa54ff53a,
+          h4=0x510e527f, h5=0x9b05688c, h6=0x1f83d9ab, h7=0x5be0cd19;
+      const W = new Uint32Array(64);
+      const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+      for (let off = 0; off < padLen; off += 64) {
+        for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+          const s0 = rotr(W[i-15],7) ^ rotr(W[i-15],18) ^ (W[i-15] >>> 3);
+          const s1 = rotr(W[i-2],17) ^ rotr(W[i-2],19) ^ (W[i-2] >>> 10);
+          W[i] = (W[i-16] + s0 + W[i-7] + s1) >>> 0;
+        }
+        let a=h0, b=h1, c=h2, d=h3, e=h4, f=h5, g=h6, h=h7;
+        for (let i = 0; i < 64; i++) {
+          const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+          const ch = (e & f) ^ ((~e) & g);
+          const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+          const S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const t2 = (S0 + maj) >>> 0;
+          h=g; g=f; f=e; e=(d + t1) >>> 0; d=c; c=b; b=a; a=(t1 + t2) >>> 0;
+        }
+        h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+        h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+      }
+      return [h0,h1,h2,h3,h4,h5,h6,h7].map(v => v.toString(16).padStart(8,"0")).join("");
+    }
+
+    const enc = new TextEncoder();
+    function writeFixedUtf8(target, offset, str, maxBytes) {
+      const b = enc.encode(str);
+      const len = Math.min(b.length, maxBytes - 1);
+      target.set(b.subarray(0, len), offset);
+    }
+
+    // Build genuine CRC32-verified ZPLOOK01 binary bundle (24B header + 20 * 2604B entries)
+    function buildZplookBundleBytes() {
+      const count = SIGNATURE_LOOKS.length;
+      const totalLen = 24 + count * 2604;
+      const buf = new Uint8Array(totalLen);
+      const dv = new DataView(buf.buffer);
+
+      // Header: "ZPLOOK01" + ver(1) + count + flags(0) + reserved(0)
+      buf.set(enc.encode("ZPLOOK01"), 0);
+      dv.setUint16(8, 1, true);
+      dv.setUint16(10, count, true);
+      dv.setUint32(12, 0, true);
+      dv.setUint32(16, 0, true);
+
+      SIGNATURE_LOOKS.forEach((lk, idx) => {
+        const base = 24 + idx * 2604;
+        writeFixedUtf8(buf, base, lk.id, 32);
+        writeFixedUtf8(buf, base + 32, lk.name, 64);
+        writeFixedUtf8(buf, base + 96, lk.short, 8);
+        dv.setUint32(base + 104, 0x0F, true); // CH_MATRIX|CH_COEF8|CH_GAMMA96|CH_LUT3D
+        for (let i = 0; i < 9; i++) dv.setInt16(base + 108 + i * 2, lk.mat3x3[i], true);
+        for (let i = 0; i < 8; i++) dv.setInt16(base + 126 + i * 2, lk.coef8[i], true);
+        for (let i = 0; i < 96; i++) dv.setUint16(base + 142 + i * 2, lk.gamma96[i], true);
+        const ecrc = crc32Bytes(buf.subarray(base, base + 2600));
+        dv.setUint32(base + 2600, ecrc, true);
+      });
+
+      const fcrc = crc32Bytes(buf.subarray(24));
+      dv.setUint32(20, fcrc, true);
+      return buf;
+    }
+
+    // Build genuine CRC32-verified ZPPOS01 640x480 2-bit RLE 9:16 Safezone .zppose bundle
+    function buildSafezoneZpposeBytes() {
+      const packed = new Uint8Array(76800);
+      // Draw 9:16 vertical crop borders at x=184 and x=456 across 480 rows (pixel value 3)
+      for (let y = 0; y < 480; y++) {
+        packed[(y * 640 + 184) >> 2] |= 0x03;
+        packed[(y * 640 + 456) >> 2] |= 0x03;
+      }
+      // Encode packed bytes with literal 64-byte chunks (0xC0 | (len-1)) matching rle_decode_2bit
+      const chunks = [];
+      let rleLen = 0;
+      for (let pos = 0; pos < packed.length; pos += 64) {
+        const slice = packed.subarray(pos, Math.min(packed.length, pos + 64));
+        chunks.push(0xC0 | (slice.length - 1), slice);
+        rleLen += 1 + slice.length;
+      }
+      const comp = new Uint8Array(rleLen);
+      let wpos = 0;
+      for (let i = 0; i < chunks.length; i += 2) {
+        comp[wpos++] = chunks[i];
+        comp.set(chunks[i + 1], wpos);
+        wpos += chunks[i + 1].length;
+      }
+
+      const buf = new Uint8Array(32 + 48 + comp.length);
+      const dv = new DataView(buf.buffer);
+      buf.set(enc.encode("ZPPOS01\0"), 0);
+      dv.setUint32(8, 1, true);
+      dv.setUint16(12, 1, true);
+      dv.setUint16(14, 640, true);
+      dv.setUint16(16, 480, true);
+      dv.setUint32(28, crc32Bytes(buf.subarray(0, 28)), true);
+
+      writeFixedUtf8(buf, 32, "9x16_Social_Safezone", 32);
+      buf[64] = 5; // CAT_CUSTOM
+      dv.setUint32(68, 80, true);
+      dv.setUint32(72, comp.length, true);
+      dv.setUint32(76, crc32Bytes(comp), true);
+      buf.set(comp, 80);
+      return buf;
+    }
+
+    // Standard PKZIP Uncompressed (STORE) Archive Writer
+    function buildPkZipBytes(files) {
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      files.forEach(f => {
+        const nameBytes = enc.encode(f.path);
+        const data = f.bytes;
+        const crc = crc32Bytes(data);
+
+        const lhdr = new Uint8Array(30 + nameBytes.length);
+        const ldv = new DataView(lhdr.buffer);
+        ldv.setUint32(0, 0x04034b50, true);
+        ldv.setUint16(4, 20, true);
+        ldv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+        ldv.setUint16(8, 0, true);      // STORE (0)
+        ldv.setUint16(10, 0x6000, true);
+        ldv.setUint16(12, 0x5821, true);
+        ldv.setUint32(14, crc, true);
+        ldv.setUint32(18, data.length, true);
+        ldv.setUint32(22, data.length, true);
+        ldv.setUint16(26, nameBytes.length, true);
+        ldv.setUint16(28, 0, true);
+        lhdr.set(nameBytes, 30);
+
+        const chdr = new Uint8Array(46 + nameBytes.length);
+        const cdv = new DataView(chdr.buffer);
+        cdv.setUint32(0, 0x02014b50, true);
+        cdv.setUint16(4, 20, true);
+        cdv.setUint16(6, 20, true);
+        cdv.setUint16(8, 0x0800, true);
+        cdv.setUint16(10, 0, true);
+        cdv.setUint16(12, 0x6000, true);
+        cdv.setUint16(14, 0x5821, true);
+        cdv.setUint32(16, crc, true);
+        cdv.setUint32(20, data.length, true);
+        cdv.setUint32(24, data.length, true);
+        cdv.setUint16(28, nameBytes.length, true);
+        cdv.setUint32(42, offset, true);
+        chdr.set(nameBytes, 46);
+
+        localParts.push(lhdr, data);
+        centralParts.push(chdr);
+        offset += lhdr.length + data.length;
+      });
+
+      const cdSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new Uint8Array(22);
+      const edv = new DataView(eocd.buffer);
+      edv.setUint32(0, 0x06054b50, true);
+      edv.setUint16(8, files.length, true);
+      edv.setUint16(10, files.length, true);
+      edv.setUint32(12, cdSize, true);
+      edv.setUint32(16, offset, true);
+
+      return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
+    }
+
+    function assembleSdPackSpec() {
+      const bodyId = document.getElementById("sdBodySelect").value;
+      const goalId = document.getElementById("sdGoalSelect").value;
+      const lutScope = document.getElementById("sdLutScopeSelect").value;
+      const body = CAMERA_PROFILES[bodyId];
+      const sc = SCENARIOS.find(s => s.id === goalId) || SCENARIOS[0];
+      const plan = slicePrompterScript(document.getElementById("prompterInput").value, state.wpm);
+
+      const selectedLooks = lutScope === "all20"
+        ? SIGNATURE_LOOKS
+        : [
+            ...sc.topLooks.map(id => LOOKS_BY_ID[id]),
+            LOOKS_BY_ID["slog2_rec709_pro"],
+            LOOKS_BY_ID["slog3_monitor"]
+          ].filter((v, i, a) => v && a.indexOf(v) === i).slice(0, 5);
+
+      const files = [];
+      files.push({
+        path: "ZPLOOK/CREATOR_PRO_20.zplook",
+        type: "Binary 20-Look Bundle (CRC32)",
+        bytes: buildZplookBundleBytes()
+      });
+
+      selectedLooks.forEach(lk => {
+        files.push({
+          path: `ZPLOOK/CINE_LUTS/${lk.id}.cube`,
+          type: "3D LUT (.cube 17³)",
+          bytes: enc.encode(buildCubeText(lk, 17))
+        });
+      });
+
+      // Also put Sony User LUT folder copy for 10-bit cameras (ZV-E10 II / A6700 / A7C II)!
+      if (bodyId !== "zve10") {
+        const primaryLook = LOOKS_BY_ID[sc.topLooks[0]];
+        files.push({
+          path: `SONY_USER_LUT/${primaryLook.short}.cube`,
+          type: `${body.name} In-Camera User LUT`,
+          bytes: enc.encode(buildCubeText(primaryLook, 17))
+        });
+      }
+
+      files.push({
+        path: "ZPPOSE/SAFEZONES.zppose",
+        type: "9:16 Safezone Overlay (CRC32)",
+        bytes: buildSafezoneZpposeBytes()
+      });
+
+      const txtLines = [
+        `# TITLE: ${sc.title_en} (${body.name})`,
+        `# SLIDES: ${plan.slides.length} | EST_SECONDS: ${plan.totalSec} | WPM: ${state.wpm}`,
+        "",
+        ...plan.slides.map(s => `[${String(s.index).padStart(2,"0")}/${String(plan.slides.length).padStart(2,"0")} ~${Math.round(s.duration)}s]\n${s.text}\n---`)
+      ].join("\n") + "\n";
+
+      files.push({ path: "PROMPTER/vlog_01.txt", type: "Teleprompter Script", bytes: enc.encode(txtLines) });
+      files.push({ path: "PROMPTER/vlog_01.srt", type: "CapCut / Premiere SRT", bytes: enc.encode(buildSrtContent(plan)) });
+      files.push({ path: "PROMPTER/vlog_01.edl", type: "DaVinci Resolve EDL", bytes: enc.encode(buildEdlContent(plan)) });
+
+      const presetsJson = JSON.stringify({
+        schema: "zve10-creator-presets-v4.2",
+        camera_profile: body.name,
+        primary_goal: sc.id,
+        recommended_looks: sc.topLooks,
+        zero_brick_guarantee: true
+      }, null, 2) + "\n";
+      files.push({ path: "CREATOR_PRESETS.json", type: "Preset Config", bytes: enc.encode(presetsJson) });
+
+      const fcTxt = "# ZVE10-CreatorOS False Color IRE Thresholds\n0 5 #5500AA Clip_Black\n5 18 #0044FF Deep_Shadow\n38 48 #00AA55 Mid_Grey_18pct\n52 62 #FF99CC Skin_Tone_Target\n88 96 #FFAA00 Highlight_Warning\n96 100 #FF0000 Clip_White\n";
+      files.push({ path: "FALSECOLOR.TXT", type: "IRE Threshold Map", bytes: enc.encode(fcTxt) });
+
+      const readmeTxt = [
+        "====================================================================",
+        `ZVE10-CreatorOS v4.2 Starter Pack — Customized for ${body.name}`,
+        "Live Web Studio: https://richardomrmu.github.io/ZVE10-CreatorOS/",
+        "====================================================================",
+        "",
+        "[中文使用说明 · 100% 零刷机安全设计]",
+        "1. 本资源包绝不修改相机固件，绝不触碰 DCIM/ 与 PRIVATE/M4ROOT/ 原片目录。",
+        "2. ZPLOOK/CINE_LUTS/*.cube 可直接拖入剪映专业版、Premiere、达芬奇调色。",
+        bodyId !== "zve10"
+          ? `3. ${body.name} 用户可将 SONY_USER_LUT/*.cube 拷入 SD 卡 PRIVATE/SONY/PRO/LUT/，在机身菜单「管理用户 LUT」直接导入实时监看直出！`
+          : "3. PROMPTER/vlog_01.srt 可直接拖入剪映时间轴一键生成对齐字幕！",
+        "4. 所有文件均经过 MANIFEST.sha256 完整性哈希签名校验。",
+        "",
+        "[English Quickstart · 100% Zero-Brick Non-Destructive]",
+        "1. Never flashes firmware and never modifies DCIM/ or PRIVATE/M4ROOT/ clips.",
+        "2. Import ZPLOOK/CINE_LUTS/*.cube into CapCut, DaVinci Resolve, or Premiere Pro.",
+        "3. Drop PROMPTER/vlog_01.srt onto your video timeline for instant timed captions.",
+        "4. Verify integrity anytime with MANIFEST.sha256."
+      ].join("\n") + "\n";
+      files.push({ path: "README_SD.txt", type: "Bilingual Quickstart", bytes: enc.encode(readmeTxt) });
+
+      const manifestLines = files.map(f => `${sha256Hex(f.bytes)}  ${f.path}`).join("\n") + "\n";
+      files.push({ path: "MANIFEST.sha256", type: "SHA-256 Checksums", bytes: enc.encode(manifestLines) });
+
+      return files;
+    }
+
+    function updateZipPreviewTable() {
+      const lutScope = document.getElementById("sdLutScopeSelect").value;
+      const bodyId = document.getElementById("sdBodySelect").value;
+      const lutCount = lutScope === "all20" ? 20 : 5;
+      const rows = [
+        ["ZPLOOK/CREATOR_PRO_20.zplook", "20-Look Binary Bundle", "CRC32 OK"],
+        [`ZPLOOK/CINE_LUTS/*.cube (${lutCount} files)`, "17×17×17 3D LUTs", "Ready"],
+        ...(bodyId !== "zve10" ? [["SONY_USER_LUT/*.cube", "In-Camera 10-bit User LUT", "Ready"]] : []),
+        ["ZPPOSE/SAFEZONES.zppose", "640×480 9:16 Overlay", "CRC32 OK"],
+        ["PROMPTER/vlog_01.txt + .srt + .edl", "Script + CapCut Subtitles", "Synced"],
+        ["CREATOR_PRESETS.json + FALSECOLOR.TXT", "Studio Metadata", "Ready"],
+        ["README_SD.txt + MANIFEST.sha256", "SHA-256 Integrity Manifest", "Verified"]
+      ];
+      const tbody = document.getElementById("zipPreviewTbody");
+      tbody.innerHTML = rows.map(([p, t, s]) => `<tr><td>${p}</td><td style="color:var(--muted);">${t}</td><td style="color:#34d399;">✔ ${s}</td></tr>`).join("");
+      document.getElementById("zipTotalSizeBadge").textContent = `${lutCount + (bodyId !== "zve10" ? 9 : 8)} Files Ready`;
+    }
+
+    // =========================================================================
+    // 11. UI WIRING & INTERACTIVE EVENTS
+    // =========================================================================
+    function renderLooksGrid() {
+      const grid = document.getElementById("looksGrid");
+      grid.innerHTML = "";
+      SIGNATURE_LOOKS
+        .filter(lk => state.lookCat === "all" || lk.cat === state.lookCat)
+        .forEach(lk => {
+          const div = document.createElement("button");
+          div.type = "button";
+          div.className = "look-item" + (lk.id === state.lookId ? " active" : "");
+          div.innerHTML = `
+            <div class="look-top">
+              <span class="look-name">${lk.name}</span>
+              <span class="look-code">${lk.short}</span>
+            </div>
+            <div class="look-desc">${lang === "zh" ? lk.desc_zh : lk.desc_en}</div>
+          `;
+          div.onclick = () => selectLook(lk.id);
+          grid.appendChild(div);
+        });
+    }
+
+    function selectLook(id) {
+      state.lookId = id;
+      renderLooksGrid();
+      runPhotoDoctor();
+      applyLookToPreview();
+    }
+
+    function renderCheatGoalCards() {
+      const wrap = document.getElementById("cheatGoalCards");
+      wrap.innerHTML = "";
+      SCENARIOS.forEach(sc => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "goal-btn" + (sc.id === state.cheatGoalId ? " active" : "");
+        b.innerHTML = `
+          <span class="goal-icon">${sc.icon}</span>
+          <div>
+            <div style="font-size:14px;font-weight:800;">${lang === "zh" ? sc.title_zh : sc.title_en}</div>
+            <div style="font-size:11.5px;color:var(--muted);">${lang === "zh" ? sc.sub_zh : sc.sub_en}</div>
+          </div>
+        `;
+        b.onclick = () => {
+          state.cheatGoalId = sc.id;
+          renderCheatGoalCards();
+          renderCheatCardCanvas();
+        };
+        wrap.appendChild(b);
+      });
+    }
+
+    function syncCameraBody(newBody) {
+      state.body = newBody;
+      document.getElementById("globalBodySelect").value = newBody;
+      document.getElementById("sdBodySelect").value = newBody;
+      document.querySelectorAll("#cheatBodyButtons button").forEach(btn => {
+        btn.classList.toggle("btn-cyan", btn.dataset.body === newBody);
+      });
+      runPhotoDoctor();
+      renderCheatCardCanvas();
+      updateZipPreviewTable();
+    }
+
+    function applyLanguage() {
+      const dict = I18N[lang];
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+      document.getElementById("langToggleBtn").textContent = lang === "zh" ? "🌐 English" : "🌐 简体中文";
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.getAttribute("data-i18n");
+        if (dict[k]) {
+          if (k === "heroSummary" || k === "sdBuilderDesc") el.innerHTML = dict[k];
+          else el.textContent = dict[k];
+        }
+      });
+      document.getElementById("badgeBefore").textContent = lang === "zh" ? "◀ 原片 BEFORE" : "◀ ORIGINAL";
+      document.getElementById("badgeAfter").textContent = lang === "zh" ? "调色后 AFTER ▶" : "GRADED ▶";
+      renderLooksGrid();
+      runPhotoDoctor();
+      renderCheatGoalCards();
+      renderCheatCardCanvas();
+      updatePrompterUI();
+      togglePrompterPlay(false);
+    }
+
+    // Tabs switching
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // Header controls
+    document.getElementById("globalBodySelect").addEventListener("change", e => syncCameraBody(e.target.value));
+    document.getElementById("langToggleBtn").addEventListener("click", () => {
+      const prevDefaultZh = document.getElementById("prompterInput").value === SAMPLE_SCRIPTS.vlog_zh;
+      const prevDefaultEn = document.getElementById("prompterInput").value === SAMPLE_SCRIPTS.vlog_en;
+      lang = lang === "zh" ? "en" : "zh";
+      if (prevDefaultZh && lang === "en") document.getElementById("prompterInput").value = SAMPLE_SCRIPTS.vlog_en;
+      if (prevDefaultEn && lang === "zh") document.getElementById("prompterInput").value = SAMPLE_SCRIPTS.vlog_zh;
+      applyLanguage();
+    });
+
+    // Upload & Drag-Drop Photo
+    function loadUserImageFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          state.sourceCanvas.width = img.naturalWidth;
+          state.sourceCanvas.height = img.naturalHeight;
+          state.sourceCanvas.getContext("2d").drawImage(img, 0, 0);
+          state.fileName = (file.name || "photo").replace(/\.[^.]+$/, "");
+          preparePreviewBuffers();
+          showToast(lang === "zh" ? `✅ 已载入本地照片 (${img.naturalWidth}×${img.naturalHeight})` : `✅ Loaded photo (${img.naturalWidth}×${img.naturalHeight})`);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById("uploadPhotoBtn").onclick = () => document.getElementById("photoFileInput").click();
+    document.getElementById("photoFileInput").onchange = e => loadUserImageFile(e.target.files[0]);
+
+    const dz = document.getElementById("photoDropZone");
+    ["dragenter", "dragover"].forEach(evName => {
+      dz.addEventListener(evName, e => { e.preventDefault(); dz.classList.add("dragover"); });
+    });
+    ["dragleave", "drop"].forEach(evName => {
+      dz.addEventListener(evName, e => { e.preventDefault(); dz.classList.remove("dragover"); });
+    });
+    dz.addEventListener("drop", e => {
+      if (e.dataTransfer && e.dataTransfer.files[0]) loadUserImageFile(e.dataTransfer.files[0]);
+    });
+
+    document.querySelectorAll("[data-sample]").forEach(btn => {
+      btn.onclick = () => generateSampleScene(btn.dataset.sample);
+    });
+
+    // Draggable split curtain on monitor canvas (Mouse + Touch)
+    const monitorWrap = document.getElementById("monitorWrap");
+    let draggingSplit = false;
+    function updateSplitFromEvent(e) {
+      const rect = monitorWrap.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const pct = Math.max(0, Math.min(100, Math.round(((clientX - rect.left) / rect.width) * 100)));
+      state.splitPct = pct;
+      document.getElementById("splitSlider").value = String(pct);
+      document.getElementById("splitVal").textContent = pct + "%";
+      applyLookToPreview();
+    }
+    monitorWrap.addEventListener("mousedown", e => { draggingSplit = true; updateSplitFromEvent(e); });
+    window.addEventListener("mousemove", e => { if (draggingSplit) updateSplitFromEvent(e); });
+    window.addEventListener("mouseup", () => { draggingSplit = false; });
+    monitorWrap.addEventListener("touchstart", e => { draggingSplit = true; updateSplitFromEvent(e); }, { passive: true });
+    monitorWrap.addEventListener("touchmove", e => { if (draggingSplit) updateSplitFromEvent(e); }, { passive: true });
+    window.addEventListener("touchend", () => { draggingSplit = false; });
+
+    document.getElementById("splitSlider").oninput = e => {
+      state.splitPct = Number(e.target.value);
+      document.getElementById("splitVal").textContent = state.splitPct + "%";
+      applyLookToPreview();
+    };
+    document.getElementById("strengthSlider").oninput = e => {
+      state.strengthPct = Number(e.target.value);
+      document.getElementById("strengthVal").textContent = state.strengthPct + "%";
+      applyLookToPreview();
+    };
+    document.getElementById("scopeModeSelect").onchange = e => {
+      state.scopeMode = e.target.value;
+      applyLookToPreview();
+    };
+    document.getElementById("tiltSlider").oninput = e => {
+      state.tiltDeg = Number(e.target.value);
+      document.getElementById("tiltLabel").textContent = state.tiltDeg.toFixed(1) + "°";
+      renderHorizonHUD();
+    };
+
+    document.querySelectorAll("#lookCategoryBar button").forEach(btn => {
+      btn.onclick = () => {
+        state.lookCat = btn.dataset.cat;
+        document.querySelectorAll("#lookCategoryBar button").forEach(b => b.classList.remove("btn-cyan"));
+        btn.classList.add("btn-cyan");
+        renderLooksGrid();
+      };
+    });
+
+    document.getElementById("downloadJpgBtn").onclick = exportFullResGradedJpg;
+    document.getElementById("downloadCubeBtn").onclick = exportCurrentCubeLut;
+
+    // Tab 2 Cheat Card events
+    document.querySelectorAll("#cheatBodyButtons button").forEach(btn => {
+      btn.onclick = () => syncCameraBody(btn.dataset.body);
+    });
+    document.getElementById("downloadCheatPngBtn").onclick = () => {
+      const c = document.getElementById("cheatCanvas");
+      c.toBlob(blob => {
+        if (!blob) return;
+        const fname = `${state.body.toUpperCase()}_CheatCard_${state.cheatGoalId}.png`;
+        downloadBlob(blob, fname);
+        showToast(lang === "zh" ? `📲 已保存高清手机抄作业卡: ${fname}` : `📲 Saved Phone Cheat Card: ${fname}`);
+      }, "image/png");
+    };
+
+    // Tab 3 Teleprompter events
+    document.getElementById("prompterInput").value = SAMPLE_SCRIPTS.vlog_zh;
+    document.getElementById("prompterInput").oninput = updatePrompterUI;
+    document.getElementById("loadSampleScript1").onclick = () => {
+      document.getElementById("prompterInput").value = lang === "zh" ? SAMPLE_SCRIPTS.vlog_zh : SAMPLE_SCRIPTS.vlog_en;
+      updatePrompterUI();
+    };
+    document.getElementById("loadSampleScript2").onclick = () => {
+      document.getElementById("prompterInput").value = lang === "zh" ? SAMPLE_SCRIPTS.unbox_zh : SAMPLE_SCRIPTS.unbox_en;
+      updatePrompterUI();
+    };
+    document.getElementById("wpmSlider").oninput = e => {
+      state.wpm = Number(e.target.value);
+      document.getElementById("wpmVal").textContent = String(state.wpm);
+      updatePrompterUI();
+    };
+    document.getElementById("fontSizeSlider").oninput = e => {
+      state.fontSize = Number(e.target.value);
+      document.getElementById("fontSizeVal").textContent = state.fontSize + "px";
+      updatePrompterUI();
+    };
+    document.getElementById("toggleMirrorHBtn").onclick = () => { state.mirrorH = !state.mirrorH; updatePrompterUI(); };
+    document.getElementById("toggleFlip180Btn").onclick = () => { state.flip180 = !state.flip180; updatePrompterUI(); };
+    document.getElementById("toggleSafezoneBtn").onclick = () => { state.showSafezone = !state.showSafezone; updatePrompterUI(); };
+    document.getElementById("prompterPlayBtn").onclick = () => togglePrompterPlay();
+    document.getElementById("prompterResetBtn").onclick = () => {
+      togglePrompterPlay(false);
+      document.getElementById("prompterViewport").scrollTop = 0;
+    };
+
+    const stageEl = document.getElementById("prompterStage");
+    const exitFsBtn = document.getElementById("prompterExitFsBtn");
+    document.getElementById("fullscreenPrompterBtn").onclick = () => {
+      if (stageEl.requestFullscreen) {
+        stageEl.requestFullscreen().catch(() => stageEl.classList.add("pseudo-fs"));
+      } else {
+        stageEl.classList.add("pseudo-fs");
+      }
+      exitFsBtn.style.display = "inline-flex";
+      togglePrompterPlay(true);
+    };
+    exitFsBtn.onclick = () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      stageEl.classList.remove("pseudo-fs");
+      exitFsBtn.style.display = "none";
+      togglePrompterPlay(false);
+    };
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && !stageEl.classList.contains("pseudo-fs")) {
+        exitFsBtn.style.display = "none";
+      }
+    });
+
+    window.addEventListener("keydown", e => {
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
+      const onPrompter = document.getElementById("tab-prompter").classList.contains("active") ||
+                         document.fullscreenElement === stageEl ||
+                         stageEl.classList.contains("pseudo-fs");
+      if (!onPrompter) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        togglePrompterPlay();
+      } else if (e.code === "ArrowUp") {
+        e.preventDefault();
+        state.wpm = Math.min(340, state.wpm + 15);
+        document.getElementById("wpmSlider").value = String(state.wpm);
+        document.getElementById("wpmVal").textContent = String(state.wpm);
+        updatePrompterUI();
+      } else if (e.code === "ArrowDown") {
+        e.preventDefault();
+        state.wpm = Math.max(110, state.wpm - 15);
+        document.getElementById("wpmSlider").value = String(state.wpm);
+        document.getElementById("wpmVal").textContent = String(state.wpm);
+        updatePrompterUI();
+      } else if (e.code === "Escape" && stageEl.classList.contains("pseudo-fs")) {
+        stageEl.classList.remove("pseudo-fs");
+        exitFsBtn.style.display = "none";
+      }
+    });
+
+    document.getElementById("downloadSrtBtn").onclick = () => {
+      const plan = slicePrompterScript(document.getElementById("prompterInput").value, state.wpm);
+      downloadBlob(new Blob([buildSrtContent(plan)], { type: "text/plain;charset=utf-8" }), "vlog_subtitles.srt");
+      showToast(lang === "zh" ? "📝 已下载剪映/PR 时间轴字幕: vlog_subtitles.srt" : "📝 Downloaded CapCut/Premiere subtitles: vlog_subtitles.srt");
+    };
+    document.getElementById("downloadEdlBtn").onclick = () => {
+      const plan = slicePrompterScript(document.getElementById("prompterInput").value, state.wpm);
+      downloadBlob(new Blob([buildEdlContent(plan)], { type: "text/plain;charset=utf-8" }), "vlog_markers.edl");
+      showToast(lang === "zh" ? "🎬 已下载达芬奇时间轴标记: vlog_markers.edl" : "🎬 Downloaded DaVinci Resolve markers: vlog_markers.edl");
+    };
+
+    // Tab 4 SD Starter Pack ZIP Builder
+    document.getElementById("sdBodySelect").onchange = e => syncCameraBody(e.target.value);
+    document.getElementById("sdGoalSelect").onchange = updateZipPreviewTable;
+    document.getElementById("sdLutScopeSelect").onchange = updateZipPreviewTable;
+    document.getElementById("buildZipBtn").onclick = () => {
+      const files = assembleSdPackSpec();
+      const zipBlob = buildPkZipBytes(files);
+      const bodyTag = document.getElementById("sdBodySelect").value.toUpperCase();
+      const fname = `ZVE10_SD_Starter_Pack_${bodyTag}_v4.2.zip`;
+      downloadBlob(zipBlob, fname);
+      showToast(lang === "zh"
+        ? `📦 已生成并下载装机包: ${fname} (${(zipBlob.size / 1024).toFixed(1)} KB)`
+        : `📦 Downloaded Starter Pack: ${fname} (${(zipBlob.size / 1024).toFixed(1)} KB)`);
+    };
+
+    // Initial boot
+    renderLooksGrid();
+    renderCheatGoalCards();
+    generateSampleScene("portrait");
+    renderCheatCardCanvas();
+    updatePrompterUI();
+    updateZipPreviewTable();
+  })();
+  </script>
+</body>
+</html>

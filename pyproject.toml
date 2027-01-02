@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zve10-creator-os"
-version = "4.1.0"
-description = "All-in-One Foolproof Personal Creator Suite & Safe Computational Studio for Sony ZV-E10 & ZV-E10 II (Zero-Brick, Read-Only SD, HDR/MFNR/Focus/Double-Exp/Timelapse/EXIF/Button-Map/Guardian/Mobile)."
+version = "4.2.0"
+description = "Zero-Install Live Web Studio & All-in-One Foolproof Creator Suite for Sony ZV-E10, ZV-E10 II, A6700 & A7C II (Zero-Brick, Read-Only SD, 20 Film Looks, .cube LUT, Cheat Cards, Teleprompter .srt, HDR/MFNR/Timelapse)."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
@@ -21,7 +21,7 @@ dev = ["pytest>=8.0", "pillow>=10.0"]
 zve10-creator = "zve10_creator.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/RichardoMrMu/ZVE10-CreatorOS"
+Homepage = "https://richardomrmu.github.io/ZVE10-CreatorOS/"
 Repository = "https://github.com/RichardoMrMu/ZVE10-CreatorOS"
 Issues = "https://github.com/RichardoMrMu/ZVE10-CreatorOS/issues"
 

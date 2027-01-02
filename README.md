@@ -1,11 +1,15 @@
 <div align="center">
 
-# ZVE10-CreatorOS v4.1 (Rock-Solid All-in-One Foolproof Personal Edition)
+# ZVE10-CreatorOS v4.2 (Zero-Install Live Web Studio + All-in-One Personal Suite)
 
-**The Complete, Zero-Brick, Foolproof All-in-One Creator Suite for Sony ZV-E10 & ZV-E10 II.**
+**The Complete, Zero-Brick, Foolproof Creator Suite for Sony ZV-E10, ZV-E10 II, A6700 & A7C II.**
+
+### 🌐 [Launch Live Web Studio (Zero Install · Open in Browser)](https://richardomrmu.github.io/ZVE10-CreatorOS/)
+**No Python, no install, 100% local in-browser (`photos never leave your device`)** — Drag & Drop Photo Doctor + 20 Highlight-Safe Film Looks + `.cube` 3D LUT Exporter · 9:16 Phone Copy-Settings Cheat Card PNG · Flip-Screen Mirror Teleprompter & CapCut `.srt` · 1-Click SD Starter Pack `.zip` Builder!
 
 Double-click [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) / [`Launch_ZVE10_CreatorOS.bat`](Launch_ZVE10_CreatorOS.bat) → **1-Click SD Pack & ZIP** · **Photo Doctor & 20 Highlight-Safe Looks** · **Super-Burst Culler + MFNR + Focus Stack + Exposure-Bracketing HDR Fusion** · **7×4 Non-Destructive Double Exposure** · **Timelapse Intervalometer & Deflicker Compiler** · **EXIF Gallery/Cinema/Polaroid Frames** · **Custom Button & MR1–MR3 Mapper** · **4K `M01.XML` Clip Auditor** · **SD Health Guardian, Remaining 4K Minutes & Safe Rollback** · **Pre-Format SHA-256 Verifier** · **Zero-Install Mobile Companion (`/mobile`)** · **Portable C99 Safety Modules**.
 
+[![Live Web Studio](https://img.shields.io/badge/Live%20Web%20Studio-Zero%20Install-ff6b2b?logo=githubpages&logoColor=white)](https://richardomrmu.github.io/ZVE10-CreatorOS/)
 [![CI](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardoMrMu/ZVE10-CreatorOS/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![C99 HUD](https://img.shields.io/badge/C99%20HUD-640x480%20RGBA4444-ffaa00)](#portable-c99-hud-modules)
@@ -97,8 +101,12 @@ Click **Pro Studio (`🔧 专业工坊`)** in the top bar anytime to unlock the 
 
 ## Quickstart
 
-**Option A — Zero-Install Prebuilt Pack (Fastest)**:
-Download `ZVE10_CreatorOS_v2_SD.zip` and `ZVE10_cheatcard_talking_head.png` directly from [GitHub Releases](https://github.com/RichardoMrMu/ZVE10-CreatorOS/releases/latest) and copy the extracted folders onto your SD card root.
+**Option 0 — 🌐 Zero-Install Live Web Studio (Instant on Phone & Computer, Zero Python)**:
+👉 **[Click here to Launch Live Web Studio (`richardomrmu.github.io/ZVE10-CreatorOS`)](https://richardomrmu.github.io/ZVE10-CreatorOS/)**
+100% pure-browser HTML5 Canvas workbench (Chinese / English toggle, photos never leave your device, tailored for **Sony ZV-E10 / ZV-E10 II / A6700 / A7C II**): grade full-res JPGs with 20 Highlight-Safe Film Looks, export `.cube` 3D LUTs, download 9:16 phone cheat cards, run fullscreen mirror teleprompter + `.srt` export, or build a custom `ZVE10_SD_Starter_Pack.zip` in 1 click.
+
+**Option A — Prebuilt Release Assets**:
+Download `ZVE10_CreatorOS_v4.2_SD.zip` and `ZVE10_cheatcard_talking_head.png` directly from [GitHub Releases](https://github.com/RichardoMrMu/ZVE10-CreatorOS/releases/latest) and copy the extracted folders onto your SD card root.
 
 **Option B — Local Foolproof App (1-Click Windows Launcher or CLI)**:
 ```bash
