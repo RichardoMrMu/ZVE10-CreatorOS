@@ -8,6 +8,14 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from .batch_cleaner import (
+    BATCH_DELETE_RULES,
+    empty_sd_trash,
+    execute_batch_delete,
+    list_sd_trash_batches,
+    restore_sd_trash_batch,
+    scan_batch_delete_candidates,
+)
 from .easy_assistant import (
     build_sd_pack_zip_bytes,
     organize_sony_sd_media,
@@ -269,6 +277,100 @@ def main(argv: Sequence[str] | None = None) -> int:
     gd_p.add_argument("sd_root", type=str)
     gd_p.add_argument("--restore", type=str, default=None, help="Backup snapshot name to restore.")
     gd_p.add_argument("--apply", action="store_true", help="Apply restore (dry-run by default).")
+
+    bd_p = sub.add_parser(
+        "batch-delete",
+        help="Foolproof safe batch delete & SD recycle bin (.zve10_trash) with 1-click undo.",
+    )
+    bd_p.add_argument("sd_root", type=str, help="Sony SD card root path (e.g. G:\\).")
+    bd_p.add_argument(
+        "--rule",
+        dest="rules",
+        action="append",
+        choices=list(BATCH_DELETE_RULES),
+        default=None,
+        help="Smart waste filter rule (can be repeated).",
+    )
+    bd_p.add_argument(
+        "--min-clip-sec",
+        type=float,
+        default=3.0,
+        help="Max duration (sec) for short_ng_clips rule (default: 3.0).",
+    )
+    bd_p.add_argument(
+        "--min-sharpness",
+        type=float,
+        default=18.0,
+        help="Minimum Laplacian sharpness threshold for bad_quality_photos (default: 18.0).",
+    )
+    bd_p.add_argument(
+        "--backup-dir",
+        type=str,
+        default=None,
+        help="Backup folder for SHA-256 verification under backed_up_verified rule.",
+    )
+    bd_p.add_argument(
+        "--date", dest="dates", action="append", default=None, help="Filter YYYY-MM-DD."
+    )
+    bd_p.add_argument("--before-date", type=str, default=None, help="Filter on/before YYYY-MM-DD.")
+    bd_p.add_argument(
+        "--kind",
+        dest="kinds",
+        action="append",
+        choices=["photo_jpg", "photo_raw", "video", "sidecar"],
+        default=None,
+    )
+    bd_p.add_argument(
+        "--files",
+        nargs="*",
+        default=None,
+        help="Explicit relative media paths under DCIM/ or PRIVATE/M4ROOT/ to delete.",
+    )
+    bd_p.add_argument(
+        "--no-pair-raw",
+        action="store_true",
+        help="Do not bundle paired .ARW/.DNG when deleting a .JPG photo.",
+    )
+    bd_p.add_argument(
+        "--no-video-sidecars",
+        action="store_true",
+        help="Do not bundle paired M01.XML / THMBNL when deleting an .MP4 clip.",
+    )
+    bd_p.add_argument(
+        "--permanent",
+        action="store_true",
+        help="Delete permanently instead of moving to reversible .zve10_trash recycle bin.",
+    )
+    bd_p.add_argument("--list-trash", action="store_true", help="List .zve10_trash batches on SD.")
+    bd_p.add_argument(
+        "--undo",
+        nargs="?",
+        const="latest",
+        default=None,
+        help="Undo/restore a .zve10_trash batch (default: latest).",
+    )
+    bd_p.add_argument(
+        "--empty-trash",
+        nargs="?",
+        const="",
+        default=None,
+        help="Permanently purge .zve10_trash (all batches, or pass a specific batch_id).",
+    )
+    bd_p.add_argument(
+        "--scan-only",
+        action="store_true",
+        help="Return full scanned candidate list & rule counts without modifying files.",
+    )
+    bd_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Force dry-run preview (default when --apply is omitted).",
+    )
+    bd_p.add_argument(
+        "--apply",
+        action="store_true",
+        help="Execute batch delete or empty-trash (default is safe dry-run preview).",
+    )
 
     args = parser.parse_args(argv)
 
@@ -680,6 +782,62 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             rep_h = audit_sd_card_health(args.sd_root)
             print(json.dumps(rep_h, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.cmd == "batch-delete":
+        if args.list_trash:
+            print(json.dumps(list_sd_trash_batches(args.sd_root), ensure_ascii=False, indent=2))
+            return 0
+        if args.undo is not None:
+            res_u = restore_sd_trash_batch(
+                args.sd_root,
+                args.undo,
+                rel_paths=args.files,
+                dry_run=bool(args.dry_run and not args.apply),
+            )
+            print(json.dumps(res_u, ensure_ascii=False, indent=2))
+            return 0
+        if args.empty_trash is not None:
+            bid = args.empty_trash.strip() or None
+            res_e = empty_sd_trash(
+                args.sd_root,
+                batch_id=bid,
+                dry_run=bool(args.dry_run or not args.apply),
+            )
+            print(json.dumps(res_e, ensure_ascii=False, indent=2))
+            return 0
+        if args.scan_only:
+            res_s = scan_batch_delete_candidates(
+                args.sd_root,
+                rules=args.rules,
+                min_clip_sec=args.min_clip_sec,
+                min_sharpness=args.min_sharpness,
+                backup_dir=args.backup_dir,
+                dates=args.dates,
+                before_date=args.before_date,
+                kinds=args.kinds,
+                rel_paths=args.files,
+                include_paired_raw=not args.no_pair_raw,
+                include_video_sidecars=not args.no_video_sidecars,
+            )
+            print(json.dumps(res_s, ensure_ascii=False, indent=2))
+            return 0
+        res_bd = execute_batch_delete(
+            args.sd_root,
+            rel_paths=args.files,
+            rules=args.rules,
+            min_clip_sec=args.min_clip_sec,
+            min_sharpness=args.min_sharpness,
+            backup_dir=args.backup_dir,
+            dates=args.dates,
+            before_date=args.before_date,
+            kinds=args.kinds,
+            include_paired_raw=not args.no_pair_raw,
+            include_video_sidecars=not args.no_video_sidecars,
+            mode="permanent" if args.permanent else "trash",
+            dry_run=bool(args.dry_run or not args.apply),
+        )
+        print(json.dumps(res_bd, ensure_ascii=False, indent=2))
         return 0
 
     return 0

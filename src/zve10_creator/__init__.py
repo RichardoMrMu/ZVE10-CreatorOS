@@ -1,5 +1,13 @@
-"""ZVE10-CreatorOS v4.2: Zero-Install Live Web Studio & All-in-One Foolproof Creator Suite for Sony Alpha."""
+"""ZVE10-CreatorOS v4.3: Zero-Install Live Web Studio & All-in-One Foolproof Creator Suite for Sony Alpha."""
 
+from .batch_cleaner import (
+    BATCH_DELETE_RULES,
+    empty_sd_trash,
+    execute_batch_delete,
+    list_sd_trash_batches,
+    restore_sd_trash_batch,
+    scan_batch_delete_candidates,
+)
 from .easy_assistant import (
     EASY_GOALS,
     EasyGoalPreset,
@@ -116,6 +124,7 @@ from .usb_guard import (
 
 __all__ = [
     "ASPECT_PRESETS",
+    "BATCH_DELETE_RULES",
     "BackupVerifyReport",
     "BurstCullReport",
     "BurstFrameScore",
@@ -159,6 +168,8 @@ __all__ = [
     "detect_connected_zve10",
     "detect_sony_sd_cards",
     "diagnose_and_recommend_photo",
+    "empty_sd_trash",
+    "execute_batch_delete",
     "export_davinci_csv_markers",
     "export_edl_markers",
     "export_look_to_cube",
@@ -176,6 +187,7 @@ __all__ = [
     "inspect_zppose_binary",
     "list_mobile_album_items",
     "list_sd_backups",
+    "list_sd_trash_batches",
     "match_reference_photo_to_look",
     "organize_sony_sd_media",
     "parse_cube_to_look",
@@ -193,9 +205,11 @@ __all__ = [
     "render_rgb_parade_png",
     "render_zebra_overlay",
     "restore_sd_backup",
+    "restore_sd_trash_batch",
     "rle_decode_2bit",
     "rle_encode_2bit",
     "safe_resolve_album_file",
+    "scan_batch_delete_candidates",
     "scan_sony_sd_media",
     "score_frame_sharpness",
     "slice_script",
@@ -207,4 +221,4 @@ __all__ = [
     "verify_zplook_bundle",
     "verify_zppose_bundle",
 ]
-__version__ = "4.2.0"
+__version__ = "4.3.0"

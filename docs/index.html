@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <title>ZVE10-CreatorOS v4.2 — 免安装在线创作工坊 | Zero-Install Live Web Studio</title>
-  <meta name="description" content="100% Pure-Browser Zero-Install Creator Web Studio for Sony ZV-E10, ZV-E10 II, A6700 & A7C II: Drag & Drop Photo Doctor, 20 Highlight-Safe Film Looks, .cube 3D LUT Exporter, Phone Cheat Card PNG, Flip-Screen Mirror Teleprompter (.srt/.edl) & 1-Click SD Starter Pack .zip." />
+  <title>ZVE10-CreatorOS v4.3 — 免安装在线创作工坊 | Zero-Install Live Web Studio</title>
+  <meta name="description" content="100% Pure-Browser Zero-Install Creator Web Studio for Sony ZV-E10, ZV-E10 II, A6700 & A7C II: Drag & Drop Photo Doctor, 20 Highlight-Safe Film Looks, .cube 3D LUT Exporter, Phone Cheat Card PNG, Flip-Screen Mirror Teleprompter (.srt/.edl), 1-Click SD Starter Pack .zip & Smart Safe Batch Delete with Undo Recycle Bin." />
   <style>
     :root {
       --bg: #0a0d14;
@@ -188,11 +188,14 @@
     .hero-strip p { font-size: 13px; color: #cbd5e1; }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       gap: 10px;
       margin-bottom: 20px;
     }
-    @media (max-width: 860px) {
+    @media (max-width: 1120px) {
+      .tabs { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 720px) {
       .tabs { grid-template-columns: repeat(2, 1fr); }
     }
     @media (max-width: 480px) {
@@ -639,7 +642,7 @@
         <div>
           <div class="brand-title">
             <span data-i18n="appTitle">ZVE10-CreatorOS 免安装在线工作台</span>
-            <span class="pill pill-accent">v4.2 Live Web</span>
+            <span class="pill pill-accent">v4.3 Live Web</span>
           </div>
           <div class="brand-sub">
             <span class="pill pill-green" data-i18n="privacyBadge">🔒 100% 本地浏览器运算 · 照片绝不上传服务器</span>
@@ -687,6 +690,10 @@
       <button class="tab-btn" data-tab="tab-sdpack" type="button">
         <div class="tab-title">📦 <span data-i18n="tab4Title">一键打包 SD 卡装机 .zip</span></div>
         <div class="tab-desc" data-i18n="tab4Desc">纯网页生成 LUT + 安全区 + 提词字幕 + SHA-256 校验包</div>
+      </button>
+      <button class="tab-btn" data-tab="tab-batchclean" type="button">
+        <div class="tab-title">🗑️ <span data-i18n="tab5Title">傻瓜批量删废片 & 回收站</span></div>
+        <div class="tab-desc" data-i18n="tab5Desc">孤儿 RAW · &lt;3s NG短片 · 糊片黑片 · 一键撤销后悔药</div>
       </button>
     </nav>
 
@@ -1000,11 +1007,120 @@
         </div>
       </div>
     </section>
+
+    <!-- ================= TAB 5: FOOLPROOF SAFE BATCH DELETE & SD RECYCLE BIN ================= -->
+    <section id="tab-batchclean" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🗑️ <span data-i18n="bcTitle">傻瓜安全批量删废片 & 卡内后悔药回收站</span></div>
+            <span class="pill pill-green" data-i18n="bcSafePill">🛡️ 默认进 .zve10_trash 回收站 · 可一键原位恢复</span>
+          </div>
+          <p style="font-size:13px;color:#cbd5e1;margin-bottom:14px;" data-i18n="bcIntro">
+            专治索尼微单导卡痛点：机内删了 JPG 却残留几十个 25MB <strong>孤儿 .ARW RAW</strong>、误触快门录了 <strong>1~2 秒 NG 短视频</strong>（自动解析 <code>M01.XML</code> 时长）、<strong>忘摘镜头盖黑片 / 失焦糊片 / 严重死白</strong>，以及 <strong>0 字节坏文件</strong>。自动连带配对 <code>.ARW</code> 与 <code>M01.XML</code>，全程本地浏览器运算！
+          </p>
+
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <button class="btn btn-primary" id="bcOpenSdDirBtn" type="button" data-i18n="bcOpenSdBtn">💳 授权打开索尼 SD 卡目录 (Chrome/Edge 直连清理)</button>
+            <button class="btn btn-cyan" id="bcPickFilesBtn" type="button" data-i18n="bcPickFilesBtn">📂 拖入/多选照片视频挑废片 (全浏览器通用)</button>
+            <button class="btn btn-sm" id="bcLoadDemoBtn" type="button" data-i18n="bcDemoBtn">🧪 一键载入仿真 SD 卡演练场</button>
+            <input type="file" id="bcFilesInput" multiple accept=".jpg,.jpeg,.png,.arw,.dng,.mp4,.mov,.xml,.hif" hidden />
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;font-size:12.5px;">
+            <label style="display:flex;align-items:center;gap:5px;">
+              <span data-i18n="bcNgSecLbl">NG 短片阈值(秒):</span>
+              <input type="number" id="bcMinClipSec" value="3.0" min="0.5" max="30" step="0.5" style="width:66px;padding:4px 7px;" />
+            </label>
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="bcPairRawChk" checked />
+              <span data-i18n="bcPairRawLbl">删 JPG 连带配对 .ARW</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="bcPairXmlChk" checked />
+              <span data-i18n="bcPairXmlLbl">删 MP4 连带 M01.XML & 缩略图</span>
+            </label>
+          </div>
+
+          <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:7px;" data-i18n="bcSmartFilterTitle">⚡ 一键傻瓜智能勾选规则：</div>
+          <div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px;">
+            <button class="btn btn-sm btn-primary" type="button" data-bc-rule="all_waste" data-i18n="bcRuleAllWaste">✨ 一键全勾 4 类常见废片</button>
+            <button class="btn btn-sm" type="button" data-bc-rule="orphan_raw" data-i18n="bcRuleOrphanRaw">🧩 孤儿 RAW (.ARW)</button>
+            <button class="btn btn-sm" type="button" data-bc-rule="short_ng_clips" data-i18n="bcRuleShortNg">🎬 &lt;3s NG 短视频</button>
+            <button class="btn btn-sm" type="button" data-bc-rule="bad_quality_photos" data-i18n="bcRuleBadPhoto">🌑 糊片 / 黑片 / 死白</button>
+            <button class="btn btn-sm" type="button" data-bc-rule="zero_or_corrupt" data-i18n="bcRuleCorrupt">⚠️ 0字节 / 孤儿XML</button>
+            <button class="btn btn-sm" type="button" data-bc-rule="clear" data-i18n="bcRuleClear">⬜ 清空勾选</button>
+          </div>
+
+          <!-- Action Controls -->
+          <div style="padding:13px;background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.28);border-radius:12px;">
+            <div id="bcStatsBanner" style="font-size:13.5px;font-weight:800;color:#34d399;margin-bottom:10px;">
+              尚未载入素材 — 可点击「授权打开索尼 SD 卡目录」或「一键载入仿真 SD 卡演练场」立即体验
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;" id="bcDirectActions">
+              <button class="btn btn-green" id="bcMoveTrashBtn" type="button" data-i18n="bcMoveTrashBtn">🛡️ 安全移入卡内回收站 (.zve10_trash)</button>
+              <button class="btn" id="bcUndoTrashBtn" type="button" data-i18n="bcUndoBtn">↩️ 一键撤销恢复最近误删</button>
+              <button class="btn" id="bcEmptyTrashBtn" type="button" style="border-color:rgba(239,68,68,0.45);color:#fca5a5;" data-i18n="bcEmptyTrashBtn">🔥 清空回收站释放空间</button>
+              <button class="btn btn-sm" id="bcPermDeleteBtn" type="button" style="border-color:rgba(239,68,68,0.45);color:#fca5a5;" data-i18n="bcPermDeleteBtn">⚡ 直接永久删除</button>
+            </div>
+            <div style="display:none;flex-wrap:wrap;gap:8px;margin-top:8px;" id="bcFallbackActions">
+              <button class="btn btn-green btn-sm" id="bcExportKeepersZipBtn" type="button" data-i18n="bcKeepersZipBtn">📦 一键打包保留好片 (.ZIP)</button>
+              <button class="btn btn-cyan btn-sm" id="bcExportScriptWinBtn" type="button" data-i18n="bcWinScriptBtn">🪟 下载 Windows 安全移入回收站脚本 (.BAT)</button>
+              <button class="btn btn-cyan btn-sm" id="bcExportScriptMacBtn" type="button" data-i18n="bcMacScriptBtn">🍎 下载 macOS/Linux 安全移入回收站脚本 (.SH)</button>
+            </div>
+          </div>
+
+          <div id="bcStatusLog" style="margin-top:12px;padding:11px 13px;background:var(--bg-input);border:1px solid var(--border);border-radius:10px;font-size:12.5px;color:#e2e8f0;line-height:1.6;">
+            💡 提示：Chrome / Edge 电脑端支持通过浏览器标准 File System Access API 直接在 SD 卡内创建可逆 <code>.zve10_trash</code> 回收站并一键恢复；手机或 Safari 拖入文件后可一键导出纯净好片包或一键清理脚本。
+          </div>
+        </div>
+
+        <!-- Right Interactive Checklist & Recycle Bin Inspector -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📋 <span data-i18n="bcListTitle">待清理素材清单 & 配对透视</span></div>
+            <span class="pill pill-cyan" id="bcModeBadge">Ready</span>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:space-between;margin-bottom:10px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-sm" id="bcSelAllVisBtn" type="button" data-i18n="bcSelAllBtn">☑️ 全选当前列表</button>
+              <button class="btn btn-sm" id="bcInvVisBtn" type="button" data-i18n="bcInvBtn">🔁 反选</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <select id="bcFilterKind" style="padding:5px 8px;font-size:12px;">
+                <option value="">🗂️ All Types</option>
+                <option value="photo_jpg">📷 JPG / HIF</option>
+                <option value="photo_raw">🎞️ RAW (.ARW)</option>
+                <option value="video">🎬 Video (.MP4)</option>
+                <option value="sidecar">📄 Orphan XML</option>
+              </select>
+              <select id="bcFilterWasteOnly" style="padding:5px 8px;font-size:12px;">
+                <option value="all" data-i18n="bcShowAllOpt">显示全部素材</option>
+                <option value="waste" data-i18n="bcShowWasteOpt">仅看命中废片项</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="bcItemsContainer" style="max-height:430px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;background:var(--bg-input);padding:6px;"></div>
+
+          <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bg-input);border:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="font-size:12px;color:var(--muted);">
+              ♻️ <strong style="color:var(--text);" data-i18n="bcTrashBoxLbl">卡内 .zve10_trash 回收站状态：</strong>
+              <span id="bcTrashSummaryTxt">0 批次 · 0 MB</span>
+            </div>
+            <select id="bcTrashBatchSelect" style="padding:5px 8px;font-size:12px;min-width:170px;">
+              <option value="latest">最近一次批次 (Latest)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div>
-      <strong>ZVE10-CreatorOS v4.2 Live Web Studio</strong> · Apache-2.0 License · Built for Sony ZV-E10 / ZV-E10 II / A6700 / A7C II Creators ·
+      <strong>ZVE10-CreatorOS v4.3 Live Web Studio</strong> · Apache-2.0 License · Built for Sony ZV-E10 / ZV-E10 II / A6700 / A7C II Creators ·
       <a href="https://github.com/RichardoMrMu/ZVE10-CreatorOS" target="_blank" rel="noopener">GitHub Repository</a>
     </div>
   </footer>
@@ -1035,6 +1151,8 @@
         tab3Desc: "全屏大字镜像 · 空格暂停 · 一键导出剪映 .srt / .edl",
         tab4Title: "一键打包 SD 卡装机 .zip",
         tab4Desc: "纯网页生成 LUT + 安全区 + 提词字幕 + SHA-256 校验包",
+        tab5Title: "傻瓜批量删废片 & 回收站",
+        tab5Desc: "孤儿 RAW · <3s NG短片 · 糊片黑片 · 一键撤销后悔药",
         uploadPhotoBtn: "📂 拖入或选择你的照片 (JPG/PNG)",
         sampleLabel: "内置样片：",
         samplePortrait: "👩 暖阳人像",
@@ -1086,7 +1204,36 @@
         sdLutTop5: "场景精选 5 款主力防过曝 .cube LUT（轻量秒下）",
         sdLutAll20: "全套 20 款胶片 + S-Log2/S-Log3/HLG3 .cube LUT 大全套",
         buildZipBtn: "⚡ 一键生成并下载 ZVE10_SD_Starter_Pack.zip",
-        zipManifestTitle: "装机包目录清单预览 (实时 SHA-256 校验)"
+        zipManifestTitle: "装机包目录清单预览 (实时 SHA-256 校验)",
+        bcTitle: "傻瓜安全批量删废片 & 卡内后悔药回收站",
+        bcSafePill: "🛡️ 默认进 .zve10_trash 回收站 · 可一键原位恢复",
+        bcIntro: "专治索尼微单导卡痛点：机内删了 JPG 却残留几十个 25MB <strong>孤儿 .ARW RAW</strong>、误触快门录了 <strong>1~2 秒 NG 短视频</strong>（自动解析 <code>M01.XML</code> 时长）、<strong>忘摘镜头盖黑片 / 失焦糊片 / 严重死白</strong>，以及 <strong>0 字节坏文件</strong>。自动连带配对 <code>.ARW</code> 与 <code>M01.XML</code>，全程本地浏览器运算！",
+        bcOpenSdBtn: "💳 授权打开索尼 SD 卡目录 (Chrome/Edge 直连清理)",
+        bcPickFilesBtn: "📂 拖入/多选照片视频挑废片 (全浏览器通用)",
+        bcDemoBtn: "🧪 一键载入仿真 SD 卡演练场",
+        bcNgSecLbl: "NG 短片阈值(秒):",
+        bcPairRawLbl: "删 JPG 连带配对 .ARW",
+        bcPairXmlLbl: "删 MP4 连带 M01.XML & 缩略图",
+        bcSmartFilterTitle: "⚡ 一键傻瓜智能勾选规则：",
+        bcRuleAllWaste: "✨ 一键全勾 4 类常见废片",
+        bcRuleOrphanRaw: "🧩 孤儿 RAW (.ARW)",
+        bcRuleShortNg: "🎬 <3s NG 短视频",
+        bcRuleBadPhoto: "🌑 糊片 / 黑片 / 死白",
+        bcRuleCorrupt: "⚠️ 0字节 / 孤儿XML",
+        bcRuleClear: "⬜ 清空勾选",
+        bcMoveTrashBtn: "🛡️ 安全移入卡内回收站 (.zve10_trash)",
+        bcUndoBtn: "↩️ 一键撤销恢复最近误删",
+        bcEmptyTrashBtn: "🔥 清空回收站释放空间",
+        bcPermDeleteBtn: "⚡ 直接永久删除",
+        bcKeepersZipBtn: "📦 一键打包保留好片 (.ZIP)",
+        bcWinScriptBtn: "🪟 下载 Windows 安全移入回收站脚本 (.BAT)",
+        bcMacScriptBtn: "🍎 下载 macOS/Linux 安全移入回收站脚本 (.SH)",
+        bcListTitle: "待清理素材清单 & 配对透视",
+        bcSelAllBtn: "☑️ 全选当前列表",
+        bcInvBtn: "🔁 反选",
+        bcShowAllOpt: "显示全部素材",
+        bcShowWasteOpt: "仅看命中废片项",
+        bcTrashBoxLbl: "卡内 .zve10_trash 回收站状态："
       },
       en: {
         appTitle: "ZVE10-CreatorOS Zero-Install Web Studio",
@@ -1103,6 +1250,8 @@
         tab3Desc: "Fullscreen Mirror · Space Pause · CapCut .srt & .edl",
         tab4Title: "1-Click SD Starter Pack .zip",
         tab4Desc: "In-Browser .zplook + .cube LUTs + .srt + SHA-256 ZIP",
+        tab5Title: "Smart Batch Delete & Undo",
+        tab5Desc: "Orphan RAW · <3s NG Clips · Blur/Black · Safe Trash",
         uploadPhotoBtn: "📂 Drop or Pick Your Photo (JPG/PNG)",
         sampleLabel: "Samples:",
         samplePortrait: "👩 Golden Portrait",
@@ -1154,7 +1303,36 @@
         sdLutTop5: "Top 5 Scenario-Matched .cube LUTs (Fast & Compact)",
         sdLutAll20: "All 20 Film + S-Log2/S-Log3/HLG3 .cube LUTs (Complete Suite)",
         buildZipBtn: "⚡ Build & Download ZVE10_SD_Starter_Pack.zip",
-        zipManifestTitle: "Starter Pack Manifest Preview (Live SHA-256)"
+        zipManifestTitle: "Starter Pack Manifest Preview (Live SHA-256)",
+        bcTitle: "Foolproof Safe Batch Delete & SD Recycle Bin",
+        bcSafePill: "🛡️ Reversible .zve10_trash Quarantine · 1-Click Undo",
+        bcIntro: "Built for Sony Alpha SD card pain points: clean up 25MB <strong>orphan .ARW RAWs</strong> left behind after deleting JPGs, false-start <strong>&lt;3s NG video clips</strong> (parsed from <code>M01.XML</code>), <strong>lens-cap black / blurry / blown shots</strong>, and <strong>0-byte broken files</strong> — atomically bundling paired <code>.ARW</code> &amp; <code>M01.XML</code> 100% locally in your browser!",
+        bcOpenSdBtn: "💳 Open Sony SD Card Folder (Direct Read/Write Cleanup)",
+        bcPickFilesBtn: "📂 Pick / Drop Media Batch (All Browsers)",
+        bcDemoBtn: "🧪 Load Simulated Sony SD Card Demo",
+        bcNgSecLbl: "Short NG Threshold (s):",
+        bcPairRawLbl: "Bundle paired .ARW with JPG",
+        bcPairXmlLbl: "Bundle M01.XML & Thumbnail with MP4",
+        bcSmartFilterTitle: "⚡ 1-Click Smart Waste Filters:",
+        bcRuleAllWaste: "✨ Select All 4 Waste Types",
+        bcRuleOrphanRaw: "🧩 Orphan RAW (.ARW)",
+        bcRuleShortNg: "🎬 <3s NG Video Clips",
+        bcRuleBadPhoto: "🌑 Blurry / Black / Blown",
+        bcRuleCorrupt: "⚠️ 0-Byte / Orphan XML",
+        bcRuleClear: "⬜ Clear Selection",
+        bcMoveTrashBtn: "🛡️ Move to SD Recycle Bin (.zve10_trash)",
+        bcUndoBtn: "↩️ 1-Click Undo Restore",
+        bcEmptyTrashBtn: "🔥 Empty Trash & Free Space",
+        bcPermDeleteBtn: "⚡ Permanent Delete",
+        bcKeepersZipBtn: "📦 Export Clean Keepers (.ZIP)",
+        bcWinScriptBtn: "🪟 Download Safe Quarantine Script (.BAT)",
+        bcMacScriptBtn: "🍎 Download Safe Quarantine Script (.SH)",
+        bcListTitle: "Scanned Media & Paired Sidecar Checklist",
+        bcSelAllBtn: "☑️ Select Visible",
+        bcInvBtn: "🔁 Invert",
+        bcShowAllOpt: "Show All Media",
+        bcShowWasteOpt: "Waste Candidates Only",
+        bcTrashBoxLbl: "SD .zve10_trash Recycle Bin:"
       }
     };
 
@@ -2863,7 +3041,7 @@
       document.querySelectorAll("[data-i18n]").forEach(el => {
         const k = el.getAttribute("data-i18n");
         if (dict[k]) {
-          if (k === "heroSummary" || k === "sdBuilderDesc") el.innerHTML = dict[k];
+          if (k === "heroSummary" || k === "sdBuilderDesc" || k === "bcIntro") el.innerHTML = dict[k];
           else el.textContent = dict[k];
         }
       });
@@ -3114,6 +3292,809 @@
     renderCheatCardCanvas();
     updatePrompterUI();
     updateZipPreviewTable();
+
+    // =========================================================================
+    // 12. TAB 5: FOOLPROOF SAFE BATCH DELETE & SD RECYCLE BIN ENGINE
+    // =========================================================================
+    const bcState = {
+      mode: "demo", // "fsa" | "files" | "demo"
+      rootHandle: null,
+      items: [],      // primary media records
+      allFilesMap: new Map(), // relPath -> { relPath, name, size, fileObj, parentHandle, kind }
+      selected: new Set(),
+      trashBatches: [] // [{ batchId, fileCount, totalBytes, files: [...] }]
+    };
+
+    const BC_JPG_EXTS = new Set([".jpg", ".jpeg", ".png", ".hif", ".heif"]);
+    const BC_RAW_EXTS = new Set([".arw", ".dng"]);
+    const BC_VID_EXTS = new Set([".mp4", ".mov", ".mts"]);
+
+    function bcExtOf(name) {
+      const idx = name.lastIndexOf(".");
+      return idx >= 0 ? name.slice(idx).toLowerCase() : "";
+    }
+    function bcStemUpper(name) {
+      const idx = name.lastIndexOf(".");
+      return (idx >= 0 ? name.slice(0, idx) : name).toUpperCase();
+    }
+    function bcFmtMb(bytes) {
+      return (bytes / (1024 * 1024)).toFixed(2);
+    }
+    function bcFmt4kMin(bytes) {
+      return (bytes / ((100000000 / 8) * 60)).toFixed(2);
+    }
+
+    async function bcAnalyzePhotoQuality(fileObj) {
+      if (!fileObj || fileObj.size === 0) return null;
+      const ext = bcExtOf(fileObj.name || "");
+      if (![".jpg", ".jpeg", ".png"].includes(ext)) return null;
+      return new Promise(resolve => {
+        const url = URL.createObjectURL(fileObj);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const maxS = 240;
+          const sc = Math.min(1, maxS / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+          const w = Math.max(16, Math.round((img.naturalWidth || 64) * sc));
+          const h = Math.max(16, Math.round((img.naturalHeight || 64) * sc));
+          const cv = document.createElement("canvas");
+          cv.width = w; cv.height = h;
+          const ctx = cv.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          const data = ctx.getImageData(0, 0, w, h).data;
+          const gray = new Float32Array(w * h);
+          let sumY = 0, clipCnt = 0;
+          for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+            const y = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+            gray[p] = y;
+            sumY += y;
+            if ((y / 255) * 100 >= 96) clipCnt++;
+          }
+          const totalPx = w * h;
+          const meanIre = ((sumY / totalPx) / 255) * 100;
+          const clipPct = (clipCnt / totalPx) * 100;
+          // 3x3 Laplacian variance/energy matching score_frame_sharpness
+          let lapSq = 0, lapN = 0;
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              const idx = y * w + x;
+              const lap = 4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - w] - gray[idx + w];
+              lapSq += lap * lap;
+              lapN++;
+            }
+          }
+          const sharpness = lapN > 0 ? (lapSq / lapN) : 50;
+          resolve({ meanIre, clipPct, sharpness, thumbUrl: cv.toDataURL("image/jpeg", 0.72) });
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve({ corrupt: true });
+        };
+        img.src = url;
+      });
+    }
+
+    function bcParseSonyXmlText(xmlText) {
+      let durSec = null, dateStr = "";
+      const mDur = xmlText.match(/<Duration\s+value="(\d+)"/i);
+      if (mDur) {
+        const mFps = xmlText.match(/captureFps="(\d+(?:\.\d+)?)/i);
+        const fps = mFps ? parseFloat(mFps[1]) : 29.97;
+        if (fps > 0) durSec = Math.round((parseInt(mDur[1], 10) / fps) * 100) / 100;
+      }
+      const mDt = xmlText.match(/CreationDate\s+value="(\d{4}-\d{2}-\d{2})/i);
+      if (mDt) dateStr = mDt[1];
+      return { durSec, dateStr };
+    }
+
+    async function bcBuildCandidatesFromMap() {
+      const minClipSec = parseFloat(document.getElementById("bcMinClipSec").value || "3.0");
+      const pairRaw = document.getElementById("bcPairRawChk").checked;
+      const pairXml = document.getElementById("bcPairXmlChk").checked;
+
+      const entries = Array.from(bcState.allFilesMap.values());
+      const jpgByDirStem = new Map();
+      const rawByDirStem = new Map();
+      const vidByStem = new Map();
+      const xmlByClipStem = new Map();
+      const thumbByClipStem = new Map();
+      const attachedSidecars = new Set();
+
+      entries.forEach(e => {
+        const ext = bcExtOf(e.name);
+        const parts = e.relPath.split("/");
+        const dirKey = parts.slice(0, -1).join("/").toUpperCase();
+        const stem = bcStemUpper(e.name);
+        if (BC_JPG_EXTS.has(ext) && !dirKey.includes("THMBNL")) {
+          const k = dirKey + "::" + stem;
+          if (!jpgByDirStem.has(k)) jpgByDirStem.set(k, []);
+          jpgByDirStem.get(k).push(e.relPath);
+        } else if (BC_RAW_EXTS.has(ext)) {
+          const k = dirKey + "::" + stem;
+          if (!rawByDirStem.has(k)) rawByDirStem.set(k, []);
+          rawByDirStem.get(k).push(e.relPath);
+        } else if (BC_VID_EXTS.has(ext)) {
+          vidByStem.set(stem, e.relPath);
+        }
+      });
+
+      entries.forEach(e => {
+        const ext = bcExtOf(e.name);
+        const dirKey = e.relPath.split("/").slice(0, -1).join("/").toUpperCase();
+        const stem = bcStemUpper(e.name);
+        if (ext === ".xml") {
+          const cStem = stem.replace(/M\d{2}$/, "");
+          if (vidByStem.has(cStem)) {
+            if (!xmlByClipStem.has(cStem)) xmlByClipStem.set(cStem, []);
+            xmlByClipStem.get(cStem).push(e.relPath);
+            attachedSidecars.add(e.relPath);
+          }
+        } else if (dirKey.includes("THMBNL") && BC_JPG_EXTS.has(ext)) {
+          const cStem = stem.replace(/T\d{2}$/, "");
+          if (vidByStem.has(cStem)) {
+            if (!thumbByClipStem.has(cStem)) thumbByClipStem.set(cStem, []);
+            thumbByClipStem.get(cStem).push(e.relPath);
+            attachedSidecars.add(e.relPath);
+          }
+        }
+      });
+
+      const items = [];
+      for (const e of entries) {
+        if (attachedSidecars.has(e.relPath)) continue;
+        const ext = bcExtOf(e.name);
+        const dirKey = e.relPath.split("/").slice(0, -1).join("/").toUpperCase();
+        const stem = bcStemUpper(e.name);
+        let kind = "other";
+        if (BC_JPG_EXTS.has(ext) && !dirKey.includes("THMBNL")) kind = "photo_jpg";
+        else if (BC_RAW_EXTS.has(ext)) kind = "photo_raw";
+        else if (BC_VID_EXTS.has(ext)) kind = "video";
+        else if (ext === ".xml" || dirKey.includes("THMBNL")) kind = "sidecar";
+        else if (e.size > 0) continue;
+
+        const paired = [];
+        let durSec = e.demoDurSec !== undefined ? e.demoDurSec : null;
+        let dateStr = e.dateStr || "";
+        const rules = [];
+        const reasonsZh = [];
+        const reasonsEn = [];
+
+        if (kind === "photo_jpg" && pairRaw) {
+          const raws = rawByDirStem.get(dirKey + "::" + stem) || [];
+          raws.forEach(rp => { if (rp !== e.relPath) paired.push(rp); });
+        } else if (kind === "video") {
+          const xmls = xmlByClipStem.get(stem) || [];
+          if (xmls.length && durSec === null) {
+            const xmlEntry = bcState.allFilesMap.get(xmls[0]);
+            if (xmlEntry && xmlEntry.fileObj) {
+              try {
+                const txt = await xmlEntry.fileObj.text();
+                const meta = bcParseSonyXmlText(txt);
+                if (meta.durSec !== null) durSec = meta.durSec;
+                if (meta.dateStr) dateStr = meta.dateStr;
+              } catch (_) {}
+            }
+          }
+          if (pairXml) {
+            paired.push(...xmls, ...(thumbByClipStem.get(stem) || []));
+          }
+        }
+
+        if (e.size === 0) {
+          rules.push("zero_or_corrupt");
+          reasonsZh.push("0字节损坏文件");
+          reasonsEn.push("0-byte broken file");
+        } else if (kind === "sidecar") {
+          rules.push("zero_or_corrupt");
+          reasonsZh.push("孤儿旁挂 XML/缩略图 (原视频已删)");
+          reasonsEn.push("Orphan XML/thumbnail sidecar");
+        }
+
+        if (kind === "photo_raw") {
+          const sibs = jpgByDirStem.get(dirKey + "::" + stem) || [];
+          if (!sibs.length) {
+            rules.push("orphan_raw");
+            reasonsZh.push("孤儿 RAW（无配对 JPG）");
+            reasonsEn.push("Orphan RAW (no sibling JPG)");
+          }
+        }
+
+        if (kind === "video" && e.size > 0) {
+          if (durSec !== null && durSec < minClipSec) {
+            rules.push("short_ng_clips");
+            reasonsZh.push(`误触/NG 短视频 (${durSec}s < ${minClipSec}s)`);
+            reasonsEn.push(`Short NG clip (${durSec}s < ${minClipSec}s)`);
+          } else if (durSec === null && e.size < 380 * 1024) {
+            rules.push("short_ng_clips");
+            reasonsZh.push("误触极短视频 (<0.4 MB)");
+            reasonsEn.push("Tiny aborted clip (<0.4 MB)");
+          }
+        }
+
+        let thumbUrl = e.demoThumbUrl || "";
+        if (kind === "photo_jpg" && e.size > 0) {
+          let q = e.demoQuality || null;
+          if (!q && e.fileObj) q = await bcAnalyzePhotoQuality(e.fileObj);
+          if (q) {
+            if (q.thumbUrl) thumbUrl = q.thumbUrl;
+            if (q.corrupt) {
+              if (!rules.includes("zero_or_corrupt")) rules.push("zero_or_corrupt");
+              reasonsZh.push("图像解码损坏");
+              reasonsEn.push("Corrupt image decode");
+            } else if (q.meanIre < 4.5) {
+              rules.push("bad_quality_photos");
+              reasonsZh.push(`镜头盖全黑废片 (${q.meanIre.toFixed(1)} IRE)`);
+              reasonsEn.push(`Black lens-cap frame (${q.meanIre.toFixed(1)} IRE)`);
+            } else if (q.clipPct > 62) {
+              rules.push("bad_quality_photos");
+              reasonsZh.push(`严重死白过曝 (${q.clipPct.toFixed(0)}% 溢出)`);
+              reasonsEn.push(`Severely blown white-out (${q.clipPct.toFixed(0)}%)`);
+            } else if (q.sharpness < 18) {
+              rules.push("bad_quality_photos");
+              reasonsZh.push(`严重失焦糊片 (锐度 ${q.sharpness.toFixed(1)})`);
+              reasonsEn.push(`Out-of-focus blur (sharpness ${q.sharpness.toFixed(1)})`);
+            }
+          }
+        }
+
+        const pairedBytes = paired.reduce((acc, rp) => {
+          const pe = bcState.allFilesMap.get(rp);
+          return acc + (pe ? pe.size : 0);
+        }, 0);
+
+        items.push({
+          relPath: e.relPath,
+          name: e.name,
+          kind,
+          size: e.size,
+          paired,
+          pairedBytes,
+          totalBytes: e.size + pairedBytes,
+          durSec,
+          dateStr,
+          rules,
+          reasonZh: reasonsZh.length ? reasonsZh.join("；") : "正常好片",
+          reasonEn: reasonsEn.length ? reasonsEn.join("; ") : "Clean keeper",
+          thumbUrl
+        });
+      }
+
+      bcState.items = items;
+    }
+
+    function bcApplyRuleSelection(ruleKey) {
+      if (ruleKey === "clear") {
+        bcState.selected.clear();
+      } else if (ruleKey === "all_waste") {
+        bcState.selected.clear();
+        bcState.items.forEach(it => {
+          if (it.rules.length > 0) bcState.selected.add(it.relPath);
+        });
+      } else {
+        bcState.selected.clear();
+        bcState.items.forEach(it => {
+          if (it.rules.includes(ruleKey)) bcState.selected.add(it.relPath);
+        });
+      }
+      bcRenderUI();
+    }
+
+    function bcVisibleItems() {
+      const kf = document.getElementById("bcFilterKind").value;
+      const wf = document.getElementById("bcFilterWasteOnly").value;
+      return bcState.items.filter(it => {
+        if (kf && it.kind !== kf) return false;
+        if (wf === "waste" && it.rules.length === 0) return false;
+        return true;
+      });
+    }
+
+    function bcComputeSelectedPlan() {
+      const seen = new Set();
+      const expanded = [];
+      let primaryCnt = 0;
+      const byRel = new Map(bcState.items.map(it => [it.relPath, it]));
+      bcState.selected.forEach(rel => {
+        const it = byRel.get(rel);
+        if (!it) return;
+        primaryCnt++;
+        [it.relPath, ...it.paired].forEach(rp => {
+          if (bcState.allFilesMap.has(rp) && !seen.has(rp)) {
+            seen.add(rp);
+            expanded.push(bcState.allFilesMap.get(rp));
+          }
+        });
+      });
+      const totalBytes = expanded.reduce((s, f) => s + f.size, 0);
+      return { primaryCnt, expanded, totalBytes };
+    }
+
+    function bcRenderUI() {
+      const modeBadge = document.getElementById("bcModeBadge");
+      const directRow = document.getElementById("bcDirectActions");
+      const fallbackRow = document.getElementById("bcFallbackActions");
+      if (bcState.mode === "fsa") {
+        modeBadge.textContent = lang === "zh" ? "💳 SD 卡直连读写模式" : "💳 Direct SD Card Mode";
+        directRow.style.display = "flex";
+        fallbackRow.style.display = "none";
+      } else if (bcState.mode === "files") {
+        modeBadge.textContent = lang === "zh" ? "📂 通用文件挑片模式" : "📂 Universal Batch Culler";
+        directRow.style.display = "none";
+        fallbackRow.style.display = "flex";
+      } else {
+        modeBadge.textContent = lang === "zh" ? "🧪 仿真 SD 演练场" : "🧪 Simulated SD Sandbox";
+        directRow.style.display = "flex";
+        fallbackRow.style.display = "none";
+      }
+
+      const plan = bcComputeSelectedPlan();
+      const banner = document.getElementById("bcStatsBanner");
+      if (!bcState.items.length) {
+        banner.textContent = lang === "zh"
+          ? "当前列表为空 — 点击上方按钮打开 SD 卡或载入仿真演练场"
+          : "No media loaded — open your Sony SD card folder or load the simulated demo.";
+      } else if (plan.primaryCnt === 0) {
+        banner.textContent = lang === "zh"
+          ? `共扫描 ${bcState.items.length} 组素材 · 当前未勾选待删项（点上方智能规则可一键勾选废片）`
+          : `Scanned ${bcState.items.length} items · 0 selected (click a smart waste filter above)`;
+      } else {
+        const sideCnt = Math.max(0, plan.expanded.length - plan.primaryCnt);
+        banner.textContent = lang === "zh"
+          ? `已勾选 ${plan.primaryCnt} 项（连带配对 RAW/XML 共 ${plan.expanded.length} 个文件，含 ${sideCnt} 个旁挂）· 预计释放 ${bcFmtMb(plan.totalBytes)} MB（+${bcFmt4kMin(plan.totalBytes)} 分钟 4K 100M）`
+          : `Selected ${plan.primaryCnt} items (${plan.expanded.length} total files incl. ${sideCnt} sidecars) · Frees ${bcFmtMb(plan.totalBytes)} MB (+${bcFmt4kMin(plan.totalBytes)} min 4K 100M)`;
+      }
+
+      const vis = bcVisibleItems();
+      const box = document.getElementById("bcItemsContainer");
+      if (!vis.length) {
+        box.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:12.5px;">${lang === "zh" ? "当前筛选条件下没有素材。" : "No matching items under current filter."}</div>`;
+      } else {
+        box.innerHTML = vis.map(it => {
+          const checked = bcState.selected.has(it.relPath) ? "checked" : "";
+          const isWaste = it.rules.length > 0;
+          const col = isWaste ? "#fbbf24" : "#94a3b8";
+          const pairBadge = it.paired.length
+            ? `<span class="pill pill-cyan" style="font-size:10px;padding:1px 6px;margin-left:6px;">+${it.paired.map(p => p.split("/").pop()).join(", ")}</span>`
+            : "";
+          const durTxt = it.durSec !== null ? ` · ${it.durSec}s` : "";
+          const thumb = it.thumbUrl
+            ? `<img src="${it.thumbUrl}" alt="" style="width:44px;height:32px;object-fit:cover;border-radius:5px;border:1px solid var(--border);" />`
+            : `<div style="width:44px;height:32px;border-radius:5px;background:#111827;display:flex;align-items:center;justify-content:center;font-size:16px;">${it.kind === "video" ? "🎬" : (it.kind === "photo_raw" ? "🎞️" : "📄")}</div>`;
+          return `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border-bottom:1px solid var(--border);cursor:pointer;">
+            <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+              <input type="checkbox" data-bc-rel="${it.relPath.replace(/"/g, "&quot;")}" ${checked} />
+              ${thumb}
+              <div style="min-width:0;">
+                <div style="font-size:12.5px;font-weight:700;word-break:break-all;">${it.name}${pairBadge}</div>
+                <div style="font-size:11.5px;color:var(--muted);">${bcFmtMb(it.totalBytes)} MB${durTxt} · <span style="color:${col};">${lang === "zh" ? it.reasonZh : it.reasonEn}</span></div>
+              </div>
+            </div>
+            <span style="font-family:var(--mono);font-size:10.5px;color:#64748b;white-space:nowrap;">${it.relPath}</span>
+          </label>`;
+        }).join("");
+
+        box.querySelectorAll("input[data-bc-rel]").forEach(chk => {
+          chk.onchange = () => {
+            const rp = chk.getAttribute("data-bc-rel");
+            if (chk.checked) bcState.selected.add(rp);
+            else bcState.selected.delete(rp);
+            bcRenderUI();
+          };
+        });
+      }
+
+      // Render Trash Summary
+      const trashBytes = bcState.trashBatches.reduce((s, b) => s + b.totalBytes, 0);
+      const trashFiles = bcState.trashBatches.reduce((s, b) => s + b.fileCount, 0);
+      document.getElementById("bcTrashSummaryTxt").textContent = lang === "zh"
+        ? `${bcState.trashBatches.length} 批次 (${trashFiles} 文件 · ${bcFmtMb(trashBytes)} MB)`
+        : `${bcState.trashBatches.length} batches (${trashFiles} files · ${bcFmtMb(trashBytes)} MB)`;
+      const tSel = document.getElementById("bcTrashBatchSelect");
+      if (!bcState.trashBatches.length) {
+        tSel.innerHTML = `<option value="latest">${lang === "zh" ? "回收站为空 (0 MB)" : "Recycle Bin Empty"}</option>`;
+      } else {
+        tSel.innerHTML = bcState.trashBatches.map(b =>
+          `<option value="${b.batchId}">${b.batchId} (${b.fileCount} files · ${bcFmtMb(b.totalBytes)} MB)</option>`
+        ).join("");
+      }
+    }
+
+    // Simulated Sony SD Card Sandbox (instant 1-click live demo on GitHub Pages!)
+    async function bcLoadSimulatedSdDemo() {
+      bcState.mode = "demo";
+      bcState.rootHandle = null;
+      bcState.allFilesMap.clear();
+      bcState.selected.clear();
+      bcState.trashBatches = [];
+
+      function makeThumb(drawFn) {
+        const c = document.createElement("canvas");
+        c.width = 96; c.height = 64;
+        drawFn(c.getContext("2d"), 96, 64);
+        return c.toDataURL("image/jpeg", 0.8);
+      }
+      const heroThumb = makeThumb((g, w, h) => {
+        g.fillStyle = "#1d4ed8"; g.fillRect(0, 0, w, h);
+        g.fillStyle = "#fbbf24"; g.beginPath(); g.arc(48, 30, 16, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "#fff"; g.strokeRect(18, 12, 60, 40);
+      });
+      const blackThumb = makeThumb((g, w, h) => { g.fillStyle = "#040405"; g.fillRect(0, 0, w, h); });
+      const blurThumb = makeThumb((g, w, h) => {
+        const grd = g.createLinearGradient(0, 0, w, h);
+        grd.addColorStop(0, "#64748b"); grd.addColorStop(1, "#475569");
+        g.fillStyle = grd; g.fillRect(0, 0, w, h);
+      });
+
+      const demoFiles = [
+        { relPath: "DCIM/100MSDCF/DSC01021.JPG", name: "DSC01021.JPG", size: 8_400_000, dateStr: "2027-01-02", demoQuality: { meanIre: 48.5, clipPct: 0.4, sharpness: 142.0 }, demoThumbUrl: heroThumb },
+        { relPath: "DCIM/100MSDCF/DSC01021.ARW", name: "DSC01021.ARW", size: 25_600_000, dateStr: "2027-01-02" },
+        { relPath: "DCIM/100MSDCF/DSC01022.ARW", name: "DSC01022.ARW", size: 25_900_000, dateStr: "2027-01-02" },
+        { relPath: "DCIM/100MSDCF/DSC01023.ARW", name: "DSC01023.ARW", size: 26_100_000, dateStr: "2027-01-02" },
+        { relPath: "DCIM/100MSDCF/DSC01024.JPG", name: "DSC01024.JPG", size: 4_100_000, dateStr: "2027-01-02", demoQuality: { meanIre: 1.4, clipPct: 0.0, sharpness: 1.2 }, demoThumbUrl: blackThumb },
+        { relPath: "DCIM/100MSDCF/DSC01024.ARW", name: "DSC01024.ARW", size: 24_800_000, dateStr: "2027-01-02" },
+        { relPath: "DCIM/100MSDCF/DSC01025.JPG", name: "DSC01025.JPG", size: 5_200_000, dateStr: "2027-01-02", demoQuality: { meanIre: 42.0, clipPct: 0.0, sharpness: 5.4 }, demoThumbUrl: blurThumb },
+        { relPath: "DCIM/100MSDCF/DSC01026_BROKEN.JPG", name: "DSC01026_BROKEN.JPG", size: 0, dateStr: "2027-01-02" },
+        { relPath: "PRIVATE/M4ROOT/CLIP/C0001.MP4", name: "C0001.MP4", size: 420_000_000, dateStr: "2027-01-02", demoDurSec: 34.5 },
+        { relPath: "PRIVATE/M4ROOT/CLIP/C0001M01.XML", name: "C0001M01.XML", size: 4200, dateStr: "2027-01-02" },
+        { relPath: "PRIVATE/M4ROOT/THMBNL/C0001T01.JPG", name: "C0001T01.JPG", size: 48_000, dateStr: "2027-01-02" },
+        { relPath: "PRIVATE/M4ROOT/CLIP/C0002.MP4", name: "C0002.MP4", size: 16_800_000, dateStr: "2027-01-02", demoDurSec: 1.4 },
+        { relPath: "PRIVATE/M4ROOT/CLIP/C0002M01.XML", name: "C0002M01.XML", size: 3900, dateStr: "2027-01-02" },
+        { relPath: "PRIVATE/M4ROOT/THMBNL/C0002T01.JPG", name: "C0002T01.JPG", size: 41_000, dateStr: "2027-01-02" },
+        { relPath: "PRIVATE/M4ROOT/CLIP/C0099M01.XML", name: "C0099M01.XML", size: 3600, dateStr: "2027-01-02" }
+      ];
+      demoFiles.forEach(f => bcState.allFilesMap.set(f.relPath, f));
+      await bcBuildCandidatesFromMap();
+      bcApplyRuleSelection("all_waste");
+      document.getElementById("bcStatusLog").innerHTML = lang === "zh"
+        ? "🧪 <strong>已载入仿真索尼 ZV-E10 SD 卡素材库！</strong>自动揪出 2 张孤儿 RAW、1 条 1.4 秒误触 NG 短片（连带 XML+缩略图）、1 张忘摘镜头盖黑片（连带 .ARW）、1 张失焦糊片、1 个 0 字节坏文件与 1 个孤儿 XML，而正常主图 <code>DSC01021.JPG</code> 与 34.5s 口播长视频 <code>C0001.MP4</code> 稳稳保留！你可以直接体验「移入回收站」与「一键撤销恢复」。"
+        : "🧪 <strong>Loaded Simulated Sony ZV-E10 SD Card!</strong> Auto-flagged 2 orphan RAWs, 1 1.4s NG clip (+XML/thumbnail), 1 lens-cap black frame (+ARW), 1 blurry photo, 1 0-byte file & 1 orphan XML while keeping your sharp shots untouched. Try Quarantine & 1-Click Undo below!";
+    }
+
+    // File System Access API Direct SD Card Recursive Scanner & Safe Quarantine
+    async function bcWalkDirHandle(dirHandle, prefix, outMap) {
+      for await (const [name, handle] of dirHandle.entries()) {
+        if (name.startsWith(".")) continue;
+        const rel = prefix ? `${prefix}/${name}` : name;
+        if (handle.kind === "directory") {
+          await bcWalkDirHandle(handle, rel, outMap);
+        } else if (handle.kind === "file") {
+          const f = await handle.getFile();
+          const d = f.lastModified ? new Date(f.lastModified).toISOString().slice(0, 10) : "";
+          outMap.set(rel, { relPath: rel, name, size: f.size, fileObj: f, parentHandle: dirHandle, dateStr: d });
+        }
+      }
+    }
+
+    async function bcScanFsaTrash(rootHandle) {
+      const batches = [];
+      try {
+        const trashRoot = await rootHandle.getDirectoryHandle(".zve10_trash", { create: false });
+        for await (const [bName, bHandle] of trashRoot.entries()) {
+          if (bHandle.kind !== "directory") continue;
+          const bMap = new Map();
+          await bcWalkDirHandle(bHandle, "", bMap);
+          const mediaEntries = Array.from(bMap.values()).filter(x => x.name !== "MANIFEST.json");
+          if (!mediaEntries.length) continue;
+          const totalBytes = mediaEntries.reduce((s, x) => s + x.size, 0);
+          batches.push({ batchId: bName, handle: bHandle, fileCount: mediaEntries.length, totalBytes, entries: mediaEntries });
+        }
+      } catch (_) {}
+      batches.sort((a, b) => b.batchId.localeCompare(a.batchId));
+      bcState.trashBatches = batches;
+    }
+
+    async function bcGetOrCreateSubdir(rootHandle, dirParts) {
+      let cur = rootHandle;
+      for (const p of dirParts) {
+        cur = await cur.getDirectoryHandle(p, { create: true });
+      }
+      return cur;
+    }
+
+    async function bcOpenRealSdDirectory() {
+      if (!window.showDirectoryPicker) {
+        showToast(lang === "zh" ? "💡 当前浏览器不支持直连目录写入，已为您打开通用多文件选择模式" : "💡 Browser lacks showDirectoryPicker; opening universal multi-file picker");
+        document.getElementById("bcFilesInput").click();
+        return;
+      }
+      try {
+        const rootHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        let hasDcim = false, hasPriv = false;
+        try { await rootHandle.getDirectoryHandle("DCIM"); hasDcim = true; } catch (_) {}
+        try {
+          const ph = await rootHandle.getDirectoryHandle("PRIVATE");
+          await ph.getDirectoryHandle("M4ROOT");
+          hasPriv = true;
+        } catch (_) {}
+        if (!hasDcim && !hasPriv) {
+          document.getElementById("bcStatusLog").innerHTML = lang === "zh"
+            ? "🛑 <strong>防呆拦截：</strong>所选目录未检测到索尼 <code>DCIM/</code> 或 <code>PRIVATE/M4ROOT/</code> 结构，为保护电脑普通文件夹安全已拒绝操作。请选择索尼 SD 卡根目录！"
+            : "🛑 <strong>Safety Guard:</strong> Selected folder has no Sony <code>DCIM/</code> or <code>PRIVATE/M4ROOT/</code> directories. Please pick your Sony SD card root!";
+          return;
+        }
+        bcState.mode = "fsa";
+        bcState.rootHandle = rootHandle;
+        await bcReloadRealSdState();
+        bcApplyRuleSelection("all_waste");
+        showToast(lang === "zh" ? "✅ 已直连索尼 SD 卡并完成智能废片扫描" : "✅ Connected to Sony SD card & scanned waste candidates");
+      } catch (err) {
+        if (err && err.name !== "AbortError") {
+          document.getElementById("bcStatusLog").textContent = "⚠️ " + err.message;
+        }
+      }
+    }
+
+    async function bcReloadRealSdState() {
+      bcState.allFilesMap.clear();
+      bcState.selected.clear();
+      const rh = bcState.rootHandle;
+      try {
+        const dcim = await rh.getDirectoryHandle("DCIM");
+        await bcWalkDirHandle(dcim, "DCIM", bcState.allFilesMap);
+      } catch (_) {}
+      try {
+        const priv = await rh.getDirectoryHandle("PRIVATE");
+        const m4 = await priv.getDirectoryHandle("M4ROOT");
+        await bcWalkDirHandle(m4, "PRIVATE/M4ROOT", bcState.allFilesMap);
+      } catch (_) {}
+      await bcScanFsaTrash(rh);
+      await bcBuildCandidatesFromMap();
+      bcRenderUI();
+    }
+
+    async function bcExecuteAction(mode) {
+      const plan = bcComputeSelectedPlan();
+      if (!plan.expanded.length) {
+        showToast(lang === "zh" ? "💡 请先勾选需要清理的废片文件" : "💡 Select at least one waste item first");
+        return;
+      }
+      if (mode === "permanent") {
+        const ok = confirm(lang === "zh"
+          ? `确认直接永久删除这 ${plan.expanded.length} 个文件（${bcFmtMb(plan.totalBytes)} MB）？\n建议优先用「安全移入卡内回收站」，支持随时撤销恢复！`
+          : `Permanently delete ${plan.expanded.length} files (${bcFmtMb(plan.totalBytes)} MB)?\nTip: Use Move to SD Recycle Bin for 1-click Undo!`);
+        if (!ok) return;
+      }
+
+      if (bcState.mode === "demo") {
+        const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 15);
+        if (mode === "trash") {
+          bcState.trashBatches.unshift({
+            batchId: stamp,
+            fileCount: plan.expanded.length,
+            totalBytes: plan.totalBytes,
+            demoEntries: plan.expanded.slice()
+          });
+        }
+        plan.expanded.forEach(e => bcState.allFilesMap.delete(e.relPath));
+        bcState.selected.clear();
+        await bcBuildCandidatesFromMap();
+        bcRenderUI();
+        document.getElementById("bcStatusLog").innerHTML = mode === "trash"
+          ? (lang === "zh"
+              ? `🛡️ <strong>[演练成功]</strong> 已将 ${plan.expanded.length} 个文件移入 <code>.zve10_trash/${stamp}</code>（${bcFmtMb(plan.totalBytes)} MB / +${bcFmt4kMin(plan.totalBytes)} 分钟 4K）。随时可点「↩️ 一键撤销恢复」！`
+              : `🛡️ <strong>[Demo]</strong> Quarantined ${plan.expanded.length} files into <code>.zve10_trash/${stamp}</code> (${bcFmtMb(plan.totalBytes)} MB). Click Undo anytime!`)
+          : (lang === "zh"
+              ? `⚡ <strong>[演练成功]</strong> 已永久清理 ${plan.expanded.length} 个文件，释放 ${bcFmtMb(plan.totalBytes)} MB！`
+              : `⚡ <strong>[Demo]</strong> Permanently deleted ${plan.expanded.length} files (${bcFmtMb(plan.totalBytes)} MB)!`);
+        return;
+      }
+
+      if (bcState.mode === "fsa" && bcState.rootHandle) {
+        const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 15);
+        if (mode === "trash") {
+          const trashBatchDir = await bcGetOrCreateSubdir(bcState.rootHandle, [".zve10_trash", stamp]);
+          const manifestFiles = [];
+          for (const entry of plan.expanded) {
+            const parts = entry.relPath.split("/");
+            const subDir = await bcGetOrCreateSubdir(trashBatchDir, parts.slice(0, -1));
+            const dstHandle = await subDir.getFileHandle(entry.name, { create: true });
+            const writable = await dstHandle.createWritable();
+            await writable.write(await entry.fileObj.arrayBuffer());
+            await writable.close();
+            const verifyFile = await dstHandle.getFile();
+            if (verifyFile.size !== entry.size) {
+              throw new Error(`Size mismatch while quarantining ${entry.relPath}`);
+            }
+            await entry.parentHandle.removeEntry(entry.name);
+            manifestFiles.push({ rel_path: entry.relPath, size_bytes: entry.size });
+          }
+          const mh = await trashBatchDir.getFileHandle("MANIFEST.json", { create: true });
+          const mw = await mh.createWritable();
+          await mw.write(JSON.stringify({ batch_id: stamp, file_count: manifestFiles.length, total_bytes: plan.totalBytes, files: manifestFiles }, null, 2));
+          await mw.close();
+          await bcReloadRealSdState();
+          document.getElementById("bcStatusLog").innerHTML = lang === "zh"
+            ? `🛡️ <strong>已安全移入卡内回收站 <code>.zve10_trash/${stamp}</code>！</strong>共隔离 ${plan.expanded.length} 个文件（${bcFmtMb(plan.totalBytes)} MB），可随时一键原位恢复！`
+            : `🛡️ <strong>Moved ${plan.expanded.length} files to <code>.zve10_trash/${stamp}</code>!</strong> Click Undo anytime to restore.`;
+        } else {
+          for (const entry of plan.expanded) {
+            await entry.parentHandle.removeEntry(entry.name);
+          }
+          await bcReloadRealSdState();
+          document.getElementById("bcStatusLog").innerHTML = lang === "zh"
+            ? `⚡ <strong>已永久删除 ${plan.expanded.length} 个文件</strong>，立即释放 ${bcFmtMb(plan.totalBytes)} MB（+${bcFmt4kMin(plan.totalBytes)} 分钟 4K 100M）！`
+            : `⚡ <strong>Permanently deleted ${plan.expanded.length} files</strong>, freeing ${bcFmtMb(plan.totalBytes)} MB!`;
+        }
+      }
+    }
+
+    async function bcUndoRestore() {
+      if (!bcState.trashBatches.length) {
+        showToast(lang === "zh" ? "💡 回收站当前为空，没有需要恢复的批次" : "💡 Recycle bin is empty");
+        return;
+      }
+      const reqId = document.getElementById("bcTrashBatchSelect").value;
+      const idx = reqId === "latest" ? 0 : Math.max(0, bcState.trashBatches.findIndex(b => b.batchId === reqId));
+      const batch = bcState.trashBatches[idx];
+
+      if (bcState.mode === "demo") {
+        (batch.demoEntries || []).forEach(e => bcState.allFilesMap.set(e.relPath, e));
+        bcState.trashBatches.splice(idx, 1);
+        await bcBuildCandidatesFromMap();
+        bcRenderUI();
+        document.getElementById("bcStatusLog").innerHTML = lang === "zh"
+          ? `↩️ <strong>[演练成功]</strong> 已从批次 <code>${batch.batchId}</code> 原位恢复全部 ${batch.fileCount} 个文件（${bcFmtMb(batch.totalBytes)} MB）！`
+          : `↩️ <strong>[Demo]</strong> Restored ${batch.fileCount} files from batch <code>${batch.batchId}</code>!`;
+        return;
+      }
+
+      if (bcState.mode === "fsa" && bcState.rootHandle) {
+        for (const entry of batch.entries) {
+          const parts = entry.relPath.split("/");
+          const top = (parts[0] || "").toUpperCase();
+          if (top !== "DCIM" && top !== "PRIVATE") continue;
+          const dstDir = await bcGetOrCreateSubdir(bcState.rootHandle, parts.slice(0, -1));
+          const dstFile = await dstDir.getFileHandle(entry.name, { create: true });
+          const w = await dstFile.createWritable();
+          await w.write(await entry.fileObj.arrayBuffer());
+          await w.close();
+        }
+        const trashRoot = await bcState.rootHandle.getDirectoryHandle(".zve10_trash");
+        await trashRoot.removeEntry(batch.batchId, { recursive: true });
+        await bcReloadRealSdState();
+        document.getElementById("bcStatusLog").innerHTML = lang === "zh"
+          ? `↩️ <strong>后悔药生效！</strong>已从 <code>.zve10_trash/${batch.batchId}</code> 原位无损恢复 ${batch.fileCount} 个文件！`
+          : `↩️ <strong>Undo complete!</strong> Restored ${batch.fileCount} files from <code>.zve10_trash/${batch.batchId}</code>!`;
+      }
+    }
+
+    async function bcEmptyTrash() {
+      if (!bcState.trashBatches.length) {
+        showToast(lang === "zh" ? "💡 卡内回收站已经是空的" : "💡 Recycle bin is already empty");
+        return;
+      }
+      const totalBytes = bcState.trashBatches.reduce((s, b) => s + b.totalBytes, 0);
+      const totalFiles = bcState.trashBatches.reduce((s, b) => s + b.fileCount, 0);
+      if (!confirm(lang === "zh"
+        ? `确认彻底清空回收站中的 ${totalFiles} 个文件并物理释放 ${bcFmtMb(totalBytes)} MB？（清空后不可撤销）`
+        : `Empty recycle bin (${totalFiles} files, ${bcFmtMb(totalBytes)} MB)? This cannot be undone.`)) return;
+
+      if (bcState.mode === "demo") {
+        bcState.trashBatches = [];
+        bcRenderUI();
+        document.getElementById("bcStatusLog").innerHTML = lang === "zh"
+          ? `🔥 <strong>[演练成功]</strong> 已清空回收站，物理释放 ${bcFmtMb(totalBytes)} MB（+${bcFmt4kMin(totalBytes)} 分钟 4K 100M 录制空间）！`
+          : `🔥 <strong>[Demo]</strong> Emptied recycle bin, freeing ${bcFmtMb(totalBytes)} MB (+${bcFmt4kMin(totalBytes)} min 4K)!`;
+        return;
+      }
+
+      if (bcState.mode === "fsa" && bcState.rootHandle) {
+        await bcState.rootHandle.removeEntry(".zve10_trash", { recursive: true });
+        await bcReloadRealSdState();
+        document.getElementById("bcStatusLog").innerHTML = lang === "zh"
+          ? `🔥 <strong>已清空 SD 卡回收站</strong>，物理释放 ${bcFmtMb(totalBytes)} MB（新增约 +${bcFmt4kMin(totalBytes)} 分钟 4K 空间）！`
+          : `🔥 <strong>Emptied SD recycle bin</strong>, physically freeing ${bcFmtMb(totalBytes)} MB!`;
+      }
+    }
+
+    // Universal Multi-File Picker Fallback (Safari / Firefox / Mobile)
+    async function bcLoadUserPickedFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      bcState.mode = "files";
+      bcState.rootHandle = null;
+      bcState.allFilesMap.clear();
+      bcState.selected.clear();
+      bcState.trashBatches = [];
+      Array.from(fileList).forEach(f => {
+        const rel = (f.webkitRelativePath || f.name).replace(/\\/g, "/");
+        const d = f.lastModified ? new Date(f.lastModified).toISOString().slice(0, 10) : "";
+        bcState.allFilesMap.set(rel, { relPath: rel, name: f.name, size: f.size, fileObj: f, dateStr: d });
+      });
+      await bcBuildCandidatesFromMap();
+      bcApplyRuleSelection("all_waste");
+      document.getElementById("bcStatusLog").innerHTML = lang === "zh"
+        ? `📂 已载入 ${fileList.length} 个本地文件并完成废片识别！可点击下方按钮「一键打包保留好片 (.ZIP)」或下载一键安全移入回收站脚本。`
+        : `📂 Scanned ${fileList.length} files! Export a clean Keepers .ZIP or download a safe quarantine script below.`;
+    }
+
+    async function bcExportKeepersZip() {
+      const plan = bcComputeSelectedPlan();
+      const dropSet = new Set(plan.expanded.map(e => e.relPath));
+      const keepers = [];
+      for (const e of bcState.allFilesMap.values()) {
+        if (dropSet.has(e.relPath) || !e.fileObj) continue;
+        keepers.push({ path: e.name, bytes: new Uint8Array(await e.fileObj.arrayBuffer()) });
+      }
+      if (!keepers.length) {
+        showToast(lang === "zh" ? "💡 没有剩余可导出的保留好片" : "💡 No keeper files left to export");
+        return;
+      }
+      const blob = buildPkZipBytes(keepers);
+      downloadBlob(blob, "ZVE10_Clean_Keepers.zip");
+      showToast(lang === "zh" ? `📦 已导出 ${keepers.length} 个纯净保留好片 (.ZIP)` : `📦 Exported ${keepers.length} clean keepers (.ZIP)`);
+    }
+
+    function bcExportQuarantineScript(isWindows) {
+      const plan = bcComputeSelectedPlan();
+      if (!plan.expanded.length) {
+        showToast(lang === "zh" ? "💡 请先勾选要清理的废片" : "💡 Select waste files first");
+        return;
+      }
+      const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 15);
+      if (isWindows) {
+        const lines = [
+          "@echo off",
+          "chcp 65001 >nul",
+          `set "TRASH_DIR=.zve10_trash\\${stamp}"`,
+          `mkdir "%TRASH_DIR%" 2>nul`,
+          ...plan.expanded.map(e => {
+            const winRel = e.relPath.replace(/\//g, "\\");
+            return `if exist "${winRel}" move /Y "${winRel}" "%TRASH_DIR%\\" >nul`;
+          }),
+          `echo [ZVE10-CreatorOS] Safely moved ${plan.expanded.length} waste files into %TRASH_DIR%`,
+          "pause"
+        ];
+        downloadBlob(new Blob([lines.join("\r\n")], { type: "text/plain;charset=utf-8" }), `ZVE10_Safe_Quarantine_${stamp}.bat`);
+      } else {
+        const lines = [
+          "#!/usr/bin/env bash",
+          "set -euo pipefail",
+          `TRASH_DIR=".zve10_trash/${stamp}"`,
+          `mkdir -p "$TRASH_DIR"`,
+          ...plan.expanded.map(e => {
+            const esc = e.relPath.replace(/"/g, '\\"');
+            return `[ -e "${esc}" ] && mv -f "${esc}" "$TRASH_DIR/"`;
+          }),
+          `echo "[ZVE10-CreatorOS] Safely moved ${plan.expanded.length} waste files into $TRASH_DIR"`
+        ];
+        downloadBlob(new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }), `ZVE10_Safe_Quarantine_${stamp}.sh`);
+      }
+      showToast(lang === "zh" ? "🛡️ 已下载安全隔离回收站脚本（放到对应目录双击即可移入 .zve10_trash）" : "🛡️ Downloaded safe quarantine cleanup script");
+    }
+
+    document.getElementById("bcOpenSdDirBtn").onclick = bcOpenRealSdDirectory;
+    document.getElementById("bcPickFilesBtn").onclick = () => document.getElementById("bcFilesInput").click();
+    document.getElementById("bcFilesInput").onchange = e => bcLoadUserPickedFiles(e.target.files);
+    document.getElementById("bcLoadDemoBtn").onclick = bcLoadSimulatedSdDemo;
+    document.getElementById("bcMinClipSec").onchange = async () => { await bcBuildCandidatesFromMap(); bcRenderUI(); };
+    document.getElementById("bcPairRawChk").onchange = async () => { await bcBuildCandidatesFromMap(); bcRenderUI(); };
+    document.getElementById("bcPairXmlChk").onchange = async () => { await bcBuildCandidatesFromMap(); bcRenderUI(); };
+    document.getElementById("bcFilterKind").onchange = bcRenderUI;
+    document.getElementById("bcFilterWasteOnly").onchange = bcRenderUI;
+    document.querySelectorAll("[data-bc-rule]").forEach(btn => {
+      btn.onclick = () => bcApplyRuleSelection(btn.getAttribute("data-bc-rule"));
+    });
+    document.getElementById("bcSelAllVisBtn").onclick = () => {
+      bcVisibleItems().forEach(it => bcState.selected.add(it.relPath));
+      bcRenderUI();
+    };
+    document.getElementById("bcInvVisBtn").onclick = () => {
+      bcVisibleItems().forEach(it => {
+        if (bcState.selected.has(it.relPath)) bcState.selected.delete(it.relPath);
+        else bcState.selected.add(it.relPath);
+      });
+      bcRenderUI();
+    };
+    document.getElementById("bcMoveTrashBtn").onclick = () => bcExecuteAction("trash");
+    document.getElementById("bcPermDeleteBtn").onclick = () => bcExecuteAction("permanent");
+    document.getElementById("bcUndoTrashBtn").onclick = bcUndoRestore;
+    document.getElementById("bcEmptyTrashBtn").onclick = bcEmptyTrash;
+    document.getElementById("bcExportKeepersZipBtn").onclick = bcExportKeepersZip;
+    document.getElementById("bcExportScriptWinBtn").onclick = () => bcExportQuarantineScript(true);
+    document.getElementById("bcExportScriptMacBtn").onclick = () => bcExportQuarantineScript(false);
+
+    // Preload the simulated Sony SD card demo so Tab 5 works out-of-the-box in 0 clicks!
+    bcLoadSimulatedSdDemo();
   })();
   </script>
 </body>

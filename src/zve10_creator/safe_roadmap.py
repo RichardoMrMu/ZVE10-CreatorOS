@@ -647,7 +647,13 @@ def list_mobile_album_items(
     if not root.exists() or not root.is_dir():
         return []
     allowed = _MOBILE_PHOTO_EXTS | _MOBILE_VIDEO_EXTS
-    files = [p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in allowed]
+    files = [
+        p
+        for p in root.rglob("*")
+        if p.is_file()
+        and p.suffix.lower() in allowed
+        and not any(part.startswith(".") for part in p.relative_to(root).parts)
+    ]
     files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     out: list[dict[str, Any]] = []
     for p in files[: max(1, limit)]:

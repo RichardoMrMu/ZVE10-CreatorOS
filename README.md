@@ -1,11 +1,11 @@
 <div align="center">
 
-# ZVE10-CreatorOS v4.2 (Zero-Install Live Web Studio + All-in-One Personal Suite)
+# ZVE10-CreatorOS v4.3 (Zero-Install Live Web Studio + All-in-One Personal Suite)
 
 **The Complete, Zero-Brick, Foolproof Creator Suite for Sony ZV-E10, ZV-E10 II, A6700 & A7C II.**
 
 ### 🌐 [Launch Live Web Studio (Zero Install · Open in Browser)](https://richardomrmu.github.io/ZVE10-CreatorOS/)
-**No Python, no install, 100% local in-browser (`photos never leave your device`)** — Drag & Drop Photo Doctor + 20 Highlight-Safe Film Looks + `.cube` 3D LUT Exporter · 9:16 Phone Copy-Settings Cheat Card PNG · Flip-Screen Mirror Teleprompter & CapCut `.srt` · 1-Click SD Starter Pack `.zip` Builder!
+**No Python, no install, 100% local in-browser (`photos never leave your device`)** — Drag & Drop Photo Doctor + 20 Highlight-Safe Film Looks + `.cube` 3D LUT Exporter · 9:16 Phone Copy-Settings Cheat Card PNG · Flip-Screen Mirror Teleprompter & CapCut `.srt` · 1-Click SD Starter Pack `.zip` Builder · **Foolproof Smart Batch Delete & SD `.zve10_trash` Undo Recycle Bin**!
 
 Double-click [`点我启动_ZVE10傻瓜助手.bat`](点我启动_ZVE10傻瓜助手.bat) / [`Launch_ZVE10_CreatorOS.bat`](Launch_ZVE10_CreatorOS.bat) → **1-Click SD Pack & ZIP** · **Photo Doctor & 20 Highlight-Safe Looks** · **Super-Burst Culler + MFNR + Focus Stack + Exposure-Bracketing HDR Fusion** · **7×4 Non-Destructive Double Exposure** · **Timelapse Intervalometer & Deflicker Compiler** · **EXIF Gallery/Cinema/Polaroid Frames** · **Custom Button & MR1–MR3 Mapper** · **4K `M01.XML` Clip Auditor** · **SD Health Guardian, Remaining 4K Minutes & Safe Rollback** · **Pre-Format SHA-256 Verifier** · **Zero-Install Mobile Companion (`/mobile`)** · **Portable C99 Safety Modules**.
 
@@ -80,6 +80,10 @@ Zero camera firmware flashing, zero service-mode USB writes, strictly read-only 
 - **Custom Button & MR1 / MR2 / MR3 Mapper (`button-map`)**: Phone-ready visual layout cards for C1, Trash, Fn grid, and MR1–MR3 slots + interactive 60-second pre-shoot checklist.
 - **Read-Only 4K `M01.XML` Clip Session Auditor (`clip-audit`)**: Inventories 4K clips, codecs, fps, gamma, duration, Catalyst Browse gyro readiness, and exports an editing index CSV.
 - **Personal SD Health Guardian & 1-Click Rollback (`guardian`)**: Checks SD free space, remaining 4K 100Mbps / 1080p recording minutes, 0-byte broken files, and safely rolls back archived `.zve10_creator_backup/` snapshots with SHA-256 verification (never touches `DCIM/` or `PRIVATE/`).
+- **Foolproof Safe Batch Delete & SD Recycle Bin (`batch-delete` + Web Tab 5 + `/mobile`)**:
+  - **5 One-Click Smart Waste Rules**: Orphan `.ARW` RAWs left behind after deleting JPGs (`orphan_raw`), `<3.0s` false-start NG video clips parsed from `M01.XML` (`short_ng_clips`), lens-cap black / out-of-focus blurry / severely blown shots (`bad_quality_photos`), 0-byte broken files & orphan `M01.XML` sidecars (`zero_or_corrupt`), and SHA-256 verified already-backed-up media (`backed_up_verified`).
+  - **Sony Paired-File Atomic Bundling**: Automatically pairs `.JPG` with `.ARW` and `.MP4` with `M01.XML` + `PRIVATE/M4ROOT/THMBNL` thumbnails so no hidden sidecars remain behind.
+  - **Reversible `.zve10_trash/<batch_id>/` Quarantine by Default**: Dry-run preview first, safe move into `.zve10_trash` with **1-Click Undo Restore**, plus explicit **Empty Trash** when you are ready to physically reclaim gigabytes and `+4K` recording minutes.
 
 ---
 
@@ -106,7 +110,7 @@ Click **Pro Studio (`🔧 专业工坊`)** in the top bar anytime to unlock the 
 100% pure-browser HTML5 Canvas workbench (Chinese / English toggle, photos never leave your device, tailored for **Sony ZV-E10 / ZV-E10 II / A6700 / A7C II**): grade full-res JPGs with 20 Highlight-Safe Film Looks, export `.cube` 3D LUTs, download 9:16 phone cheat cards, run fullscreen mirror teleprompter + `.srt` export, or build a custom `ZVE10_SD_Starter_Pack.zip` in 1 click.
 
 **Option A — Prebuilt Release Assets**:
-Download `ZVE10_CreatorOS_v4.2_SD.zip` and `ZVE10_cheatcard_talking_head.png` directly from [GitHub Releases](https://github.com/RichardoMrMu/ZVE10-CreatorOS/releases/latest) and copy the extracted folders onto your SD card root.
+Download `ZVE10_CreatorOS_v4.3_SD.zip` and `ZVE10_cheatcard_talking_head.png` directly from [GitHub Releases](https://github.com/RichardoMrMu/ZVE10-CreatorOS/releases/latest) and copy the extracted folders onto your SD card root.
 
 **Option B — Local Foolproof App (1-Click Windows Launcher or CLI)**:
 ```bash
@@ -139,6 +143,12 @@ zve10-creator film-frame photo.jpg --style polaroid_film -o photo_framed.jpg
 zve10-creator button-map --profile all_round_creator -o ZVE10_buttons.png
 zve10-creator clip-audit G:\ --csv-out clips_index.csv
 zve10-creator guardian G:\
+
+# Foolproof Safe Batch Delete & SD Recycle Bin (dry-run by default; reversible .zve10_trash + 1-click undo)
+zve10-creator batch-delete G:\ --rule orphan_raw --rule short_ng_clips --rule bad_quality_photos
+zve10-creator batch-delete G:\ --rule orphan_raw --rule short_ng_clips --apply
+zve10-creator batch-delete G:\ --undo
+zve10-creator batch-delete G:\ --empty-trash --apply
 ```
 
 ## Portable C99 HUD Modules (`hud_modules/`)

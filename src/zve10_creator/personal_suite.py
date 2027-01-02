@@ -591,6 +591,8 @@ def audit_sony_clip_session(sd_root: str | Path) -> dict[str, Any]:
     for mp4 in sorted(search_root.rglob("*.MP4")) + sorted(search_root.rglob("*.mp4")):
         if not mp4.is_file():
             continue
+        if any(part.startswith(".") for part in mp4.relative_to(root).parts):
+            continue
         # Avoid duplicates on case-insensitive filesystems (Windows)
         resolved = str(mp4.resolve())
         if any(c["_resolved"] == resolved for c in clips):

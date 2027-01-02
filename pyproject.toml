@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "zve10-creator-os"
-version = "4.2.0"
-description = "Zero-Install Live Web Studio & All-in-One Foolproof Creator Suite for Sony ZV-E10, ZV-E10 II, A6700 & A7C II (Zero-Brick, Read-Only SD, 20 Film Looks, .cube LUT, Cheat Cards, Teleprompter .srt, HDR/MFNR/Timelapse)."
+version = "4.3.0"
+description = "Zero-Install Live Web Studio & All-in-One Foolproof Creator Suite for Sony ZV-E10, ZV-E10 II, A6700 & A7C II (Zero-Brick, Safe Batch Delete & Recycle Bin, 20 Film Looks, .cube LUT, Cheat Cards, Teleprompter .srt, HDR/MFNR/Timelapse)."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"

@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from zve10_creator import (
     ASPECT_PRESETS,
+    BATCH_DELETE_RULES,
     CREATOR_SCENE_WIZARDS,
     DOUBLE_EXPOSURE_ASPECTS,
     DOUBLE_EXPOSURE_MODES,
@@ -44,6 +45,8 @@ from zve10_creator import (
     cull_super_burst,
     detect_sony_sd_cards,
     diagnose_and_recommend_photo,
+    empty_sd_trash,
+    execute_batch_delete,
     export_davinci_csv_markers,
     export_edl_markers,
     export_look_to_cube,
@@ -55,6 +58,7 @@ from zve10_creator import (
     inspect_zppose_binary,
     list_mobile_album_items,
     list_sd_backups,
+    list_sd_trash_batches,
     match_reference_photo_to_look,
     organize_sony_sd_media,
     parse_cube_to_look,
@@ -72,9 +76,11 @@ from zve10_creator import (
     render_rgb_parade_png,
     render_zebra_overlay,
     restore_sd_backup,
+    restore_sd_trash_batch,
     rle_decode_2bit,
     rle_encode_2bit,
     safe_resolve_album_file,
+    scan_batch_delete_candidates,
     scan_sony_sd_media,
     score_frame_sharpness,
     slice_script,
@@ -649,7 +655,7 @@ def _make_checker_image(w: int = 160, h: int = 120, cell: int = 8) -> Image.Imag
 
 
 def test_safe_roadmap_v3_burst_mfnr_focus_double_exp_and_dual_hud() -> None:
-    assert __version__ == "4.2.0"
+    assert __version__ == "4.3.0"
 
     # 1. Super-Burst Smart Culler locks onto the sharp frame over blurred frames
     sharp = _make_checker_image()
@@ -1211,3 +1217,295 @@ def test_v42_github_pages_zero_install_web_studio() -> None:
         assert required in html_text
     for lk in get_signature_looks():
         assert lk.look_id in html_text
+
+
+def test_v43_foolproof_batch_delete_smart_rules_paired_sidecars_trash_undo_and_jail(
+    tmp_path: Path,
+) -> None:
+    assert set(BATCH_DELETE_RULES) == {
+        "orphan_raw",
+        "zero_or_corrupt",
+        "short_ng_clips",
+        "bad_quality_photos",
+        "backed_up_verified",
+    }
+
+    sd = tmp_path / "SONY_SD"
+    dcim = sd / "DCIM" / "100MSDCF"
+    clip_dir = sd / "PRIVATE" / "M4ROOT" / "CLIP"
+    thumb_dir = sd / "PRIVATE" / "M4ROOT" / "THMBNL"
+    zplook_dir = sd / "ZPLOOK"
+    for d in (dcim, clip_dir, thumb_dir, zplook_dir):
+        d.mkdir(parents=True)
+
+    # Protected non-media config file
+    keep_look = zplook_dir / "CREATOR_PRO_20.zplook"
+    keep_look.write_bytes(b"protected-zplook-payload")
+
+    # 1) Sharp keeper JPG + paired ARW (must NOT be flagged as waste)
+    sharp_img = _make_checker_image(160, 120)
+    keeper_jpg = dcim / "DSC0001.JPG"
+    keeper_arw = dcim / "DSC0001.ARW"
+    sharp_img.save(keeper_jpg, quality=95)
+    keeper_arw.write_bytes(b"raw-keeper-bytes" * 200)
+
+    # 2) Orphan RAW without sibling JPG -> orphan_raw
+    orphan_arw = dcim / "DSC0002.ARW"
+    orphan_arw.write_bytes(b"orphan-raw-payload" * 300)
+
+    # 3) Lens-cap black JPG + paired ARW -> bad_quality_photos (and bundles paired ARW!)
+    black_jpg = dcim / "DSC0003.JPG"
+    black_arw = dcim / "DSC0003.ARW"
+    Image.new("RGB", (120, 90), (2, 2, 2)).save(black_jpg, quality=90)
+    black_arw.write_bytes(b"black-paired-raw" * 150)
+
+    # 4) Blurry out-of-focus JPG -> bad_quality_photos
+    blur_jpg = dcim / "DSC0004.JPG"
+    Image.new("RGB", (120, 90), (110, 115, 120)).save(blur_jpg, quality=90)
+
+    # 5) Severely blown white-out JPG -> bad_quality_photos
+    blown_jpg = dcim / "DSC0005.JPG"
+    Image.new("RGB", (120, 90), (254, 254, 254)).save(blown_jpg, quality=90)
+
+    # 6) 0-byte broken JPG -> zero_or_corrupt
+    zero_jpg = dcim / "DSC0006.JPG"
+    zero_jpg.write_bytes(b"")
+
+    # 7) 30-second good 4K clip + M01.XML + THMBNL (must NOT be flagged)
+    good_mp4 = clip_dir / "C0001.MP4"
+    good_xml = clip_dir / "C0001M01.XML"
+    good_th = thumb_dir / "C0001T01.JPG"
+    good_mp4.write_bytes(b"good-4k-video-payload" * 500)
+    good_xml.write_text(
+        '<?xml version="1.0"?><NonRealTimeMeta><CreationDate value="2027-01-02T10:00:00+08:00"/>'
+        '<Duration value="900"/><VideoFormat><VideoFrame captureFps="29.97p"/></VideoFormat>'
+        "</NonRealTimeMeta>",
+        encoding="utf-8",
+    )
+    good_th.write_bytes(b"good-thumb")
+
+    # 8) 1.5-second NG short clip + M01.XML + THMBNL -> short_ng_clips (bundles XML + THMBNL!)
+    ng_mp4 = clip_dir / "C0002.MP4"
+    ng_xml = clip_dir / "C0002M01.XML"
+    ng_th = thumb_dir / "C0002T01.JPG"
+    ng_mp4.write_bytes(b"ng-short-video-payload" * 200)
+    ng_xml.write_text(
+        '<?xml version="1.0"?><NonRealTimeMeta><CreationDate value="2027-01-02T10:05:00+08:00"/>'
+        '<Duration value="45"/><VideoFormat><VideoFrame captureFps="29.97p"/></VideoFormat>'
+        "</NonRealTimeMeta>",
+        encoding="utf-8",
+    )
+    ng_th.write_bytes(b"ng-thumb")
+
+    # 9) Orphan M01.XML without parent MP4 -> zero_or_corrupt
+    orphan_xml = clip_dir / "C0099M01.XML"
+    orphan_xml.write_text("<NonRealTimeMeta/>", encoding="utf-8")
+
+    # Scan with all 4 intrinsic waste rules
+    waste_rules = ["orphan_raw", "short_ng_clips", "bad_quality_photos", "zero_or_corrupt"]
+    scan = scan_batch_delete_candidates(sd, rules=waste_rules, min_clip_sec=3.0)
+    assert scan["ok"] is True
+    assert scan["rule_counts"]["orphan_raw"] == 1
+    assert scan["rule_counts"]["short_ng_clips"] == 1
+    assert scan["rule_counts"]["bad_quality_photos"] == 3
+    assert scan["rule_counts"]["zero_or_corrupt"] == 2
+    # Keepers MUST NOT be selected
+    assert "DCIM/100MSDCF/DSC0001.JPG" not in scan["planned_files"]
+    assert "DCIM/100MSDCF/DSC0001.ARW" not in scan["planned_files"]
+    assert "PRIVATE/M4ROOT/CLIP/C0001.MP4" not in scan["planned_files"]
+    # Paired sidecars of waste shots MUST be automatically bundled!
+    assert "DCIM/100MSDCF/DSC0003.ARW" in scan["planned_files"]
+    assert "PRIVATE/M4ROOT/CLIP/C0002M01.XML" in scan["planned_files"]
+    assert "PRIVATE/M4ROOT/THMBNL/C0002T01.JPG" in scan["planned_files"]
+
+    # Dry-run MUST leave every file untouched
+    dry = execute_batch_delete(sd, rules=waste_rules, mode="trash", dry_run=True)
+    assert dry["dry_run"] is True and dry["affected_count"] == 10
+    assert orphan_arw.exists() and ng_mp4.exists() and black_arw.exists()
+
+    # Quarantine move to .zve10_trash/<batch_id>/
+    quar = execute_batch_delete(sd, rules=waste_rules, mode="trash", dry_run=False)
+    assert quar["ok"] is True and quar["dry_run"] is False and quar["batch_id"]
+    assert not orphan_arw.exists()
+    assert not black_jpg.exists() and not black_arw.exists()
+    assert not ng_mp4.exists() and not ng_xml.exists() and not ng_th.exists()
+    assert not zero_jpg.exists() and not orphan_xml.exists()
+    # Keepers and ZPLOOK remain 100% intact
+    assert keeper_jpg.exists() and keeper_arw.exists()
+    assert good_mp4.exists() and good_xml.exists() and keep_look.exists()
+
+    # Quarantined items inside .zve10_trash MUST NOT leak into mobile album or clip_audit
+    mob_rels = {it["rel_path"] for it in list_mobile_album_items(sd)}
+    assert "PRIVATE/M4ROOT/CLIP/C0002.MP4" not in mob_rels
+    assert not any(r.startswith(".zve10_trash") for r in mob_rels)
+    assert audit_sony_clip_session(sd)["clip_count"] == 1
+
+    # 1-Click Undo restores every single file + paired sidecars back to exact original paths
+    t_list = list_sd_trash_batches(sd)
+    assert t_list["batch_count"] == 1 and t_list["total_files"] == 10
+    rest = restore_sd_trash_batch(sd, "latest")
+    assert rest["ok"] is True and rest["restored_count"] == 10
+    assert orphan_arw.exists() and black_jpg.exists() and black_arw.exists()
+    assert ng_mp4.exists() and ng_xml.exists() and ng_th.exists()
+    assert not (sd / ".zve10_trash").exists()
+
+    # Rule 5: backed_up_verified ONLY selects byte-identical SHA-256 verified files
+    bk_dir = tmp_path / "PC_BACKUP"
+    bk_dir.mkdir()
+    (bk_dir / "DSC0001_copy.JPG").write_bytes(keeper_jpg.read_bytes())
+    (bk_dir / "DSC0002_tampered.ARW").write_bytes(b"corrupted-not-matching")
+    bk_scan = scan_batch_delete_candidates(
+        sd,
+        rules=["backed_up_verified"],
+        backup_dir=bk_dir,
+        include_paired_raw=False,
+    )
+    assert bk_scan["planned_files"] == ["DCIM/100MSDCF/DSC0001.JPG"]
+
+    # Move orphan_raw to trash then test empty_sd_trash
+    execute_batch_delete(sd, rules=["orphan_raw"], mode="trash", dry_run=False)
+    assert not orphan_arw.exists()
+    emp_dry = empty_sd_trash(sd, dry_run=True)
+    assert emp_dry["purged_files"] == 1 and (sd / ".zve10_trash").exists()
+    emp_apply = empty_sd_trash(sd, dry_run=False)
+    assert emp_apply["purged_files"] == 1 and not (sd / ".zve10_trash").exists()
+
+    # Permanent delete mode
+    perm = execute_batch_delete(
+        sd,
+        rel_paths=["DCIM/100MSDCF/DSC0006.JPG"],
+        mode="permanent",
+        dry_run=False,
+    )
+    assert perm["affected_count"] == 1 and not zero_jpg.exists()
+
+    # Security jail checks: path traversal, outside folders, home directory
+    outside = tmp_path / "outside.txt"
+    outside.write_text("do-not-touch", encoding="utf-8")
+    for bad_rel in ("../outside.txt", "DCIM/../../outside.txt", "ZPLOOK/CREATOR_PRO_20.zplook"):
+        with pytest.raises(ValueError):
+            execute_batch_delete(sd, rel_paths=[bad_rel], dry_run=False)
+    assert outside.exists() and keep_look.exists()
+
+    with pytest.raises(ValueError):
+        scan_batch_delete_candidates(Path.home())
+
+
+def test_v43_batch_delete_cli_http_api_and_web_studio_tab5(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sd = tmp_path / "SD_CLI"
+    dcim = sd / "DCIM" / "100MSDCF"
+    dcim.mkdir(parents=True)
+    orphan = dcim / "DSC0900.ARW"
+    orphan.write_bytes(b"orphan-raw-cli" * 100)
+    keeper = dcim / "DSC0901.JPG"
+    _make_checker_image(120, 80).save(keeper, quality=92)
+
+    # 1. CLI scan, dry-run, apply trash, list-trash, undo, permanent
+    assert main(["batch-delete", str(sd), "--rule", "orphan_raw", "--scan-only"]) == 0
+    s_out = json.loads(capsys.readouterr().out)
+    assert s_out["selected_total_files"] == 1
+
+    assert main(["batch-delete", str(sd), "--rule", "orphan_raw"]) == 0
+    d_out = json.loads(capsys.readouterr().out)
+    assert d_out["dry_run"] is True and orphan.exists()
+
+    assert main(["batch-delete", str(sd), "--rule", "orphan_raw", "--apply"]) == 0
+    a_out = json.loads(capsys.readouterr().out)
+    assert a_out["dry_run"] is False and not orphan.exists()
+
+    assert main(["batch-delete", str(sd), "--list-trash"]) == 0
+    lt_out = json.loads(capsys.readouterr().out)
+    assert lt_out["batch_count"] == 1
+
+    assert main(["batch-delete", str(sd), "--undo"]) == 0
+    u_out = json.loads(capsys.readouterr().out)
+    assert u_out["restored_count"] == 1 and orphan.exists()
+
+    assert main(["batch-delete", str(sd), "--rule", "orphan_raw", "--apply"]) == 0
+    capsys.readouterr()
+    assert main(["batch-delete", str(sd), "--empty-trash", "--apply"]) == 0
+    et_out = json.loads(capsys.readouterr().out)
+    assert et_out["purged_files"] == 1 and not orphan.exists()
+
+    # 2. HTTP API roundtrip + Desktop Easy Mode & /mobile UI assertions
+    orphan.write_bytes(b"orphan-http-test" * 80)
+    html_doc = build_studio_html()
+    for token in (
+        "bdSdDrive",
+        "runBatchScan",
+        "runBatchExecute",
+        "runBatchRestore",
+        "runEmptySdTrash",
+    ):
+        assert token in html_doc
+
+    srv, port = create_studio_server("127.0.0.1", 0)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    base = f"http://127.0.0.1:{port}"
+    try:
+        with urllib.request.urlopen(f"{base}/mobile") as r:
+            mob_html = r.read().decode("utf-8")
+            assert "mobBatchToggleBtn" in mob_html and "mobUndoTrash" in mob_html
+
+        def _post(ep: str, body: dict) -> dict:
+            req = urllib.request.Request(
+                f"{base}{ep}",
+                data=json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req) as resp:
+                return json.loads(resp.read())
+
+        sc_res = _post(
+            "/api/personal/batch-delete/scan",
+            {"sd_root": str(sd), "rules": ["orphan_raw"]},
+        )
+        assert sc_res["ok"] is True and sc_res["selected_total_files"] == 1
+
+        ex_res = _post(
+            "/api/personal/batch-delete/execute",
+            {"sd_root": str(sd), "rules": ["orphan_raw"], "mode": "trash", "dry_run": False},
+        )
+        assert ex_res["ok"] is True and not orphan.exists()
+
+        tr_res = _post("/api/personal/batch-delete/trash", {"sd_root": str(sd)})
+        assert tr_res["ok"] is True and tr_res["batch_count"] == 1
+
+        un_res = _post(
+            "/api/personal/batch-delete/restore",
+            {"sd_root": str(sd), "batch_id": "latest", "dry_run": False},
+        )
+        assert un_res["ok"] is True and orphan.exists()
+
+        # Path traversal over HTTP MUST return 400
+        bad_req = urllib.request.Request(
+            f"{base}/api/personal/batch-delete/execute",
+            data=json.dumps(
+                {"sd_root": str(sd), "rel_paths": ["../escape.txt"], "dry_run": False}
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_bad:
+            urllib.request.urlopen(bad_req)
+        assert exc_bad.value.code == 400
+        assert keeper.exists()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    # 3. GitHub Pages Live Web Studio (docs/index.html) Tab 5 verification
+    repo_root = Path(__file__).resolve().parents[1]
+    web_html = (repo_root / "docs" / "index.html").read_text(encoding="utf-8")
+    for req_tok in (
+        "v4.3 Live Web",
+        "tab-batchclean",
+        ".zve10_trash",
+        "showDirectoryPicker",
+        "bcLoadSimulatedSdDemo",
+        "bcUndoRestore",
+        "ZVE10_Clean_Keepers.zip",
+    ):
+        assert req_tok in web_html

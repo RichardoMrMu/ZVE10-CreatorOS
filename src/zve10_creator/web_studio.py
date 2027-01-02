@@ -27,6 +27,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from .batch_cleaner import (
+    empty_sd_trash,
+    execute_batch_delete,
+    list_sd_trash_batches,
+    restore_sd_trash_batch,
+    scan_batch_delete_candidates,
+)
 from .easy_assistant import (
     EASY_GOALS,
     build_sd_pack_zip_bytes,
@@ -347,11 +354,25 @@ def build_mobile_companion_html(port: int) -> str:
 </div>
 <div class="wrap">
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
       <strong>🖼️ 一键原图直存手机相册</strong>
-      <button class="btn sec" style="padding:6px 10px; font-size:12px;" onclick="loadAlbum()">🔄 刷新相册</button>
+      <div style="display:flex; gap:6px;">
+        <button class="btn sec" style="padding:6px 10px; font-size:12px;" id="mobBatchToggleBtn" onclick="toggleMobBatchMode()">🗑️ 批量删废片</button>
+        <button class="btn sec" style="padding:6px 10px; font-size:12px;" onclick="loadAlbum()">🔄 刷新相册</button>
+      </div>
     </div>
     <div class="muted" id="albumRootTxt" style="margin-top:4px;">正在扫描只读相册目录...</div>
+    <div id="mobBatchBar" style="display:none; margin-top:10px; padding:10px; border-radius:10px; background:#0b101b; border:1px solid #3b2a1a;">
+      <div class="muted" style="margin-bottom:8px;">🛡️ 安全模式：点选下方废片将移入卡内 <code>.zve10_trash</code> 回收站（自动连带配对 RAW/M01.XML），随时可一键撤销恢复！</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn sec" style="padding:6px 10px; font-size:12px;" onclick="mobSelectAll(true)">全选</button>
+        <button class="btn sec" style="padding:6px 10px; font-size:12px;" onclick="mobSelectAll(false)">清空</button>
+        <button class="btn" style="padding:6px 12px; font-size:12px;" onclick="mobMoveSelectedToTrash()">🛡️ 移入回收站 (<span id="mobSelCnt">0</span>)</button>
+        <button class="btn green" style="padding:6px 10px; font-size:12px;" onclick="mobUndoTrash()">↩️ 撤销上次删除</button>
+        <button class="btn sec" style="padding:6px 10px; font-size:12px; border-color:#7f1d1d; color:#fca5a5;" onclick="mobEmptyTrash()">🔥 清空回收站</button>
+      </div>
+      <div class="muted" id="mobBatchMsg" style="margin-top:6px;"></div>
+    </div>
     <div class="album-grid" id="albumGrid"></div>
   </div>
 
@@ -389,29 +410,92 @@ async function shareOrDownload(url, filename) {{
     window.open(url, '_blank');
   }}
 }}
-async function loadAlbum() {{
-  const r = await fetch('/api/mobile/album');
+let mobBatchMode = false;
+let mobAlbumRoot = '';
+let mobItems = [];
+let mobSelected = new Set();
+
+function toggleMobBatchMode() {{
+  mobBatchMode = !mobBatchMode;
+  document.getElementById('mobBatchBar').style.display = mobBatchMode ? 'block' : 'none';
+  document.getElementById('mobBatchToggleBtn').textContent = mobBatchMode ? '✕ 退出批量清理' : '🗑️ 批量删废片';
+  renderMobGrid();
+}}
+function mobToggleItem(rel) {{
+  if (mobSelected.has(rel)) mobSelected.delete(rel);
+  else mobSelected.add(rel);
+  document.getElementById('mobSelCnt').textContent = String(mobSelected.size);
+  renderMobGrid();
+}}
+function mobSelectAll(flag) {{
+  mobSelected.clear();
+  if (flag) mobItems.forEach(it => mobSelected.add(it.rel_path));
+  document.getElementById('mobSelCnt').textContent = String(mobSelected.size);
+  renderMobGrid();
+}}
+async function mobMoveSelectedToTrash() {{
+  const msg = document.getElementById('mobBatchMsg');
+  if (!mobSelected.size) {{ msg.textContent = '💡 请先点选要清理的照片或视频。'; return; }}
+  const r = await fetch('/api/personal/batch-delete/execute', {{
+    method: 'POST', headers: {{'Content-Type': 'application/json'}},
+    body: JSON.stringify({{sd_root: mobAlbumRoot, rel_paths: Array.from(mobSelected), mode: 'trash', dry_run: false}})
+  }});
   const d = await r.json();
-  document.getElementById('albumRootTxt').textContent = `只读目录：${{d.album_root}}（共 ${{d.items.length}} 项，绝不改动原卡）`;
+  msg.textContent = d.ok ? ('✅ ' + d.summary_zh) : ('⚠️ ' + (d.error || '操作失败'));
+  if (d.ok) {{ mobSelected.clear(); document.getElementById('mobSelCnt').textContent = '0'; await loadAlbum(); }}
+}}
+async function mobUndoTrash() {{
+  const msg = document.getElementById('mobBatchMsg');
+  const r = await fetch('/api/personal/batch-delete/restore', {{
+    method: 'POST', headers: {{'Content-Type': 'application/json'}},
+    body: JSON.stringify({{sd_root: mobAlbumRoot, batch_id: 'latest', dry_run: false}})
+  }});
+  const d = await r.json();
+  msg.textContent = d.ok ? ('↩️ ' + d.summary_zh) : ('⚠️ ' + (d.error || '当前没有可撤销的回收站批次'));
+  if (d.ok) await loadAlbum();
+}}
+async function mobEmptyTrash() {{
+  if (!confirm('确认彻底清空卡内回收站以物理释放 SD 卡空间？（清空后不可撤销）')) return;
+  const msg = document.getElementById('mobBatchMsg');
+  const r = await fetch('/api/personal/batch-delete/empty-trash', {{
+    method: 'POST', headers: {{'Content-Type': 'application/json'}},
+    body: JSON.stringify({{sd_root: mobAlbumRoot, dry_run: false}})
+  }});
+  const d = await r.json();
+  msg.textContent = d.ok ? ('🔥 ' + d.summary_zh) : ('⚠️ ' + (d.error || '清空失败'));
+}}
+function renderMobGrid() {{
   const grid = document.getElementById('albumGrid');
-  if (!d.items.length) {{
+  if (!mobItems.length) {{
     grid.innerHTML = '<div class="muted" style="grid-column:1/-1; padding:12px 0;">暂未检测到照片/视频，插上 SD 卡或整理素材后点刷新即可。</div>';
     return;
   }}
-  grid.innerHTML = d.items.map(it => {{
+  grid.innerHTML = mobItems.map(it => {{
     const fileUrl = '/api/mobile/file?path=' + encodeURIComponent(it.rel_path);
+    const checked = mobSelected.has(it.rel_path);
     const mediaHtml = it.kind === 'photo' && ['.jpg','.jpeg','.png'].includes(it.ext)
       ? `<img src="${{fileUrl}}" loading="lazy" alt="${{it.name}}" />`
       : `<div style="aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; font-size:28px; background:#0b1322;">${{it.kind==='video'?'🎬':'🎞️'}}</div>`;
-    return `<div class="item">
+    const actionBtn = mobBatchMode
+      ? `<button class="btn ${{checked?'':'sec'}}" style="padding:7px 10px; font-size:12px;" onclick="mobToggleItem(${{JSON.stringify(it.rel_path).replace(/"/g,'&quot;')}})">${{checked?'✅ 已选待删':'⬜ 点选清理'}}</button>`
+      : `<button class="btn" style="padding:7px 10px; font-size:12px;" onclick="shareOrDownload('${{fileUrl}}','${{it.name}}')">⬇ 存相册</button>`;
+    return `<div class="item" style="${{checked?'border-color:#ffaa00;':''}}">
       ${{mediaHtml}}
       <div class="item-body">
         <div style="font-size:12.5px; font-weight:700; word-break:break-all;">${{it.name}}</div>
         <div class="muted">${{it.size_mb}} MB</div>
-        <button class="btn" style="padding:7px 10px; font-size:12px;" onclick="shareOrDownload('${{fileUrl}}','${{it.name}}')">⬇ 存相册</button>
+        ${{actionBtn}}
       </div>
     </div>`;
   }}).join('');
+}}
+async function loadAlbum() {{
+  const r = await fetch('/api/mobile/album');
+  const d = await r.json();
+  mobAlbumRoot = d.album_root || '';
+  mobItems = d.items || [];
+  document.getElementById('albumRootTxt').textContent = `只读目录：${{d.album_root}}（共 ${{mobItems.length}} 项，默认绝不改动原卡）`;
+  renderMobGrid();
 }}
 loadAlbum();
 </script>
@@ -715,6 +799,65 @@ def build_studio_html() -> str:
       <button class="sec" onclick="runBackupVerify()">🛡️ 3. 格式化前 SHA-256 验真</button>
     </div>
     <div class="result-msg" id="orgOutMsg"></div>
+  </div>
+
+  <!-- EASY CARD 4B: FOOLPROOF SAFE BATCH DELETE & SD RECYCLE BIN -->
+  <div class="easy-section" style="border-color:#5b3a1e;">
+    <div class="easy-title">
+      <h2>🗑️ 一键傻瓜批量删废片 &amp; 卡内后悔药回收站（孤儿 RAW · &lt;3秒 NG 短片 · 糊片黑片 · 已备份旧片）</h2>
+      <span class="tag tag-ok">默认进 .zve10_trash 回收站 · 一键撤销原位恢复 · 自动连带 RAW / M01.XML</span>
+    </div>
+    <p class="muted" style="margin-top:0;">专治索尼微单痛点：机内删了 JPG 却留一堆 25MB 孤儿 <code>.ARW</code>、误触录了 1–2 秒 NG 短片、忘摘镜头盖黑片/失焦糊片，或已备份验真过的旧素材——<strong>一键智能勾选 → 先移入卡内安全回收站（随时后悔恢复） → 确认无误再清空释放 4K 空间</strong>！</p>
+    <div class="row-left" style="margin-bottom:10px;">
+      <input type="text" id="bdSdDrive" placeholder="SD 卡盘符（如 G:\\，留空自动同步上方）" style="width:230px;" />
+      <input type="text" id="bdBackupDir" placeholder="可选：电脑已备份目录（用于 SHA-256 验真勾选已备份旧片）" style="flex:1; min-width:250px;" />
+      <label class="muted">NG短片&lt;<input type="number" id="bdMinClipSec" value="3.0" min="0.5" max="30" step="0.5" style="width:62px;" />秒</label>
+      <label class="muted"><input type="checkbox" id="bdPairRaw" checked onchange="runBatchScan(curBdRules)" /> 连带配对 .ARW</label>
+      <label class="muted"><input type="checkbox" id="bdPairXml" checked onchange="runBatchScan(curBdRules)" /> 连带 M01.XML/缩略图</label>
+    </div>
+    <div class="row-left" style="margin-bottom:10px;">
+      <button class="sec" onclick="runBatchScan([])">🔍 扫描全卡自选</button>
+      <button onclick="runBatchScan(['orphan_raw'])">🧩 一键勾孤儿 RAW</button>
+      <button onclick="runBatchScan(['short_ng_clips'])">🎬 一键勾 &lt;3秒 NG 短片</button>
+      <button onclick="runBatchScan(['bad_quality_photos'])">🌑 一键勾糊片/黑片/死白</button>
+      <button class="sec" onclick="runBatchScan(['zero_or_corrupt'])">⚠️ 一键勾 0字节坏文件</button>
+      <button class="sec" onclick="runBatchScan(['backed_up_verified'])">✅ 一键勾已备份验真旧片</button>
+      <button onclick="runBatchScan(['orphan_raw','short_ng_clips','bad_quality_photos','zero_or_corrupt'])" style="background:#f59e0b; color:#111;">✨ 一键全勾 4 类常见废片</button>
+    </div>
+    <div id="bdToolbar" class="row" style="display:none; margin-bottom:8px; background:#0a101c; border:1px solid var(--border); border-radius:10px; padding:8px 12px;">
+      <div class="row-left">
+        <button class="sec" style="padding:5px 10px; font-size:12px;" onclick="toggleBatchSelect('all')">☑️ 全选当前筛选</button>
+        <button class="sec" style="padding:5px 10px; font-size:12px;" onclick="toggleBatchSelect('invert')">🔁 反选</button>
+        <button class="sec" style="padding:5px 10px; font-size:12px;" onclick="toggleBatchSelect('none')">⬜ 清空勾选</button>
+        <select id="bdDateFilter" onchange="renderBatchList()" style="width:auto; padding:5px 8px; font-size:12px;">
+          <option value="">📅 全部日期</option>
+        </select>
+        <select id="bdKindFilter" onchange="renderBatchList()" style="width:auto; padding:5px 8px; font-size:12px;">
+          <option value="">🗂️ 全部类型</option>
+          <option value="photo_jpg">📷 照片 JPG</option>
+          <option value="photo_raw">🎞️ 照片 RAW (.ARW)</option>
+          <option value="video">🎬 视频 MP4</option>
+          <option value="sidecar">📄 孤儿旁挂 XML</option>
+        </select>
+      </div>
+      <div id="bdSummaryBadge" style="font-size:13px; font-weight:800; color:var(--accent);">尚未勾选文件</div>
+    </div>
+    <div id="bdItemList" style="display:none; max-height:290px; overflow-y:auto; background:#080d17; border:1px solid var(--border); border-radius:10px; padding:8px; margin-bottom:10px;"></div>
+    <div class="row" style="gap:8px; flex-wrap:wrap;">
+      <div class="row-left">
+        <button class="sec" onclick="runBatchExecute('trash', true)">👀 1. 预演清理清单（不改文件）</button>
+        <button class="big-btn green" id="bdMoveTrashBtn" style="padding:10px 18px; font-size:14px;" onclick="runBatchExecute('trash', false)">🛡️ 2. 安全移入卡内回收站（可一键后悔恢复）</button>
+        <button class="sec" id="bdPermDeleteBtn" style="border-color:#7f1d1d; color:#fca5a5;" onclick="runBatchExecute('permanent', false)">⚡ 直接永久删除</button>
+      </div>
+      <div class="row-left" id="bdTrashControlBar">
+        <select id="bdTrashBatchSel" style="width:auto; min-width:170px; font-size:12.5px;">
+          <option value="latest">最近一次回收站批次</option>
+        </select>
+        <button class="sec" id="bdUndoBtn" onclick="runBatchRestore()">↩️ 一键撤销恢复</button>
+        <button class="sec" id="bdEmptyTrashBtn" style="border-color:#991b1b; color:#fecaca;" onclick="runEmptySdTrash()">🔥 清空回收站释放空间</button>
+      </div>
+    </div>
+    <div class="result-msg" id="bdOutMsg"></div>
   </div>
 
   <!-- EASY CARD 5: SAFE ROADMAP WORKSHOP v3.0 (ZERO-BRICK · GEN 1 & ZV-E10 II) -->
@@ -1300,9 +1443,13 @@ async function refreshEasyStatus() {{
     document.getElementById('easySdDrive').value = d.sd_drive;
     document.getElementById('orgSdDrive').value = d.sd_drive;
     document.getElementById('sdDriveIn').value = d.sd_drive;
+    const bdSd = document.getElementById('bdSdDrive');
+    if (bdSd && !bdSd.value) bdSd.value = d.sd_drive;
   }}
   if (d.default_dest && !document.getElementById('orgDestDir').value) {{
     document.getElementById('orgDestDir').value = d.default_dest;
+    const bdBk = document.getElementById('bdBackupDir');
+    if (bdBk && !bdBk.value) bdBk.value = d.default_dest;
   }}
 }}
 
@@ -1485,6 +1632,266 @@ async function runBackupVerify() {{
   }}
   const icon = d.safe_to_format ? '✅' : '🛑';
   box.innerHTML = `${{icon}} <strong>${{d.verdict_zh}}</strong><br/>已校验通过：${{d.verified_ok}} / ${{d.total_sd_files}} · 缺失：${{(d.missing_files||[]).length}} · 不一致：${{(d.mismatched_files||[]).length}}`;
+}}
+
+let curBdItems = [];
+let curBdSelected = new Set();
+let curBdRules = [];
+
+function _getBdSdRoot() {{
+  return (
+    document.getElementById('bdSdDrive').value.trim() ||
+    document.getElementById('orgSdDrive').value.trim() ||
+    document.getElementById('easySdDrive').value.trim()
+  );
+}}
+
+function _getBdBackupDir() {{
+  return (
+    document.getElementById('bdBackupDir').value.trim() ||
+    document.getElementById('orgDestDir').value.trim()
+  );
+}}
+
+function _refreshBdTrashSelector(trash) {{
+  const sel = document.getElementById('bdTrashBatchSel');
+  if (!sel || !trash) return;
+  const batches = trash.batches || [];
+  if (!batches.length) {{
+    sel.innerHTML = '<option value="latest">回收站当前为空 (0 MB)</option>';
+    return;
+  }}
+  sel.innerHTML = batches.map(b =>
+    `<option value="${{b.batch_id}}">批次 ${{b.batch_id}} (${{b.file_count}} 文件 · ${{b.total_mb}} MB)</option>`
+  ).join('');
+}}
+
+async function runBatchScan(rules = []) {{
+  curBdRules = rules || [];
+  const sd_root = _getBdSdRoot();
+  const box = document.getElementById('bdOutMsg');
+  box.classList.add('show');
+  if (!sd_root) {{
+    box.innerHTML = '💡 请先插上 SD 卡或在输入框填写 SD 卡盘符（例如 <code>G:\\\\</code>）。';
+    return;
+  }}
+  const backup_dir = curBdRules.includes('backed_up_verified') ? _getBdBackupDir() : '';
+  if (curBdRules.includes('backed_up_verified') && !backup_dir) {{
+    box.innerHTML = '💡 使用「一键勾已备份验真旧片」前，请先填写右侧「电脑已备份目录」路径，系统将逐个做 SHA-256 校验，未备份的文件绝不会勾选！';
+    return;
+  }}
+  box.textContent = '⏳ 正在只读扫描 SD 卡素材、配对 RAW/M01.XML 并检测废片规则...';
+  const r = await fetch('/api/personal/batch-delete/scan', {{
+    method: 'POST', headers: {{'Content-Type': 'application/json'}},
+    body: JSON.stringify({{
+      sd_root,
+      rules: curBdRules,
+      min_clip_sec: parseFloat(document.getElementById('bdMinClipSec').value || '3.0'),
+      backup_dir: backup_dir || null,
+      include_paired_raw: document.getElementById('bdPairRaw').checked,
+      include_video_sidecars: document.getElementById('bdPairXml').checked,
+    }})
+  }});
+  const d = await r.json();
+  if (!d.ok) {{
+    box.innerHTML = `⚠️ 扫描失败：${{d.error}}`;
+    return;
+  }}
+  curBdItems = d.items || [];
+  curBdSelected = new Set(curBdItems.filter(it => it.selected).map(it => it.rel_path));
+  const dateSel = document.getElementById('bdDateFilter');
+  const prevDate = dateSel.value;
+  dateSel.innerHTML = '<option value="">📅 全部日期</option>' +
+    (d.available_dates || []).map(dt => `<option value="${{dt}}">${{dt}}</option>`).join('');
+  if ((d.available_dates || []).includes(prevDate)) dateSel.value = prevDate;
+  document.getElementById('bdToolbar').style.display = 'flex';
+  document.getElementById('bdItemList').style.display = 'block';
+  _refreshBdTrashSelector(d.trash);
+  renderBatchList();
+  const rc = d.rule_counts || {{}};
+  box.innerHTML = `🔍 <strong>只读扫描完成（共 ${{d.total_scanned_items}} 组素材）：</strong>孤儿RAW <strong>${{rc.orphan_raw||0}}</strong> · &lt;${{document.getElementById('bdMinClipSec').value}}s NG短片 <strong>${{rc.short_ng_clips||0}}</strong> · 糊片/黑片/死白 <strong>${{rc.bad_quality_photos||0}}</strong> · 0字节/残余 <strong>${{rc.zero_or_corrupt||0}}</strong>` +
+    (d.trash && d.trash.batch_count ? ` · ♻️ 卡内回收站待清空：<strong>${{d.trash.total_files}} 个文件 (${{d.trash.total_mb}} MB)</strong>` : '');
+}}
+
+function _visibleBdItems() {{
+  const df = document.getElementById('bdDateFilter').value;
+  const kf = document.getElementById('bdKindFilter').value;
+  return curBdItems.filter(it => (!df || it.date === df) && (!kf || it.kind === kf));
+}}
+
+function updateBatchSelectionBanner() {{
+  const seen = new Set();
+  let bytes = 0;
+  let primary = 0;
+  const byRel = new Map(curBdItems.map(it => [it.rel_path, it]));
+  for (const rel of curBdSelected) {{
+    const it = byRel.get(rel);
+    if (!it) continue;
+    primary += 1;
+    if (!seen.has(it.rel_path)) {{
+      seen.add(it.rel_path);
+      bytes += it.size_bytes;
+    }}
+    for (const pr of (it.paired_rel_paths || [])) {{
+      if (!seen.has(pr)) {{
+        seen.add(pr);
+        const pItem = byRel.get(pr);
+        bytes += pItem ? pItem.size_bytes : 0;
+      }}
+    }}
+    if ((it.paired_rel_paths || []).length && !byRel.has(it.paired_rel_paths[0])) {{
+      bytes += it.paired_bytes || 0;
+    }}
+  }}
+  const mb = (bytes / (1024 * 1024)).toFixed(2);
+  const min4k = (bytes / ((100000000 / 8) * 60)).toFixed(2);
+  document.getElementById('bdSummaryBadge').textContent = primary
+    ? `已勾选 ${{primary}} 项 · 预计释放 ${{mb}} MB（+${{min4k}} 分钟 4K 100M）`
+    : '当前未勾选任何文件';
+}}
+
+function onBdItemCheck(idx, checked) {{
+  const it = curBdItems[idx];
+  if (!it) return;
+  if (checked) curBdSelected.add(it.rel_path);
+  else curBdSelected.delete(it.rel_path);
+  updateBatchSelectionBanner();
+}}
+
+function toggleBatchSelect(action) {{
+  const vis = _visibleBdItems();
+  if (action === 'all') vis.forEach(it => curBdSelected.add(it.rel_path));
+  else if (action === 'none') vis.forEach(it => curBdSelected.delete(it.rel_path));
+  else if (action === 'invert') {{
+    vis.forEach(it => {{
+      if (curBdSelected.has(it.rel_path)) curBdSelected.delete(it.rel_path);
+      else curBdSelected.add(it.rel_path);
+    }});
+  }}
+  renderBatchList();
+}}
+
+function renderBatchList() {{
+  const box = document.getElementById('bdItemList');
+  const sd_root = _getBdSdRoot();
+  const vis = _visibleBdItems();
+  updateBatchSelectionBanner();
+  if (!vis.length) {{
+    box.innerHTML = '<div class="muted" style="padding:10px;">当前筛选条件下暂无素材。</div>';
+    return;
+  }}
+  box.innerHTML = vis.map(it => {{
+    const idx = curBdItems.indexOf(it);
+    const checked = curBdSelected.has(it.rel_path) ? 'checked' : '';
+    const isWaste = (it.matched_rules || []).length > 0;
+    const badgeColor = isWaste ? '#fbbf24' : '#94a3b8';
+    const pairNote = (it.paired_rel_paths || []).length
+      ? ` <span class="tag" style="font-size:11px;">+配对 ${{it.paired_rel_paths.map(p=>p.split('/').pop()).join(', ')}}</span>`
+      : '';
+    const durNote = it.duration_sec !== null && it.duration_sec !== undefined ? ` · ${{it.duration_sec}}s` : '';
+    const thumbHtml = it.kind === 'photo_jpg' && sd_root
+      ? `<img src="/api/mobile/file?root=${{encodeURIComponent(sd_root)}}&path=${{encodeURIComponent(it.rel_path)}}" style="width:46px;height:34px;object-fit:cover;border-radius:5px;border:1px solid var(--border);" loading="lazy" />`
+      : `<div style="width:46px;height:34px;display:flex;align-items:center;justify-content:center;background:#111827;border-radius:5px;font-size:17px;">${{it.kind==='video'?'🎬':(it.kind==='photo_raw'?'🎞️':'📄')}}</div>`;
+    return `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px;border-bottom:1px solid #162033;cursor:pointer;">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <input type="checkbox" ${{checked}} onchange="onBdItemCheck(${{idx}}, this.checked)" />
+        ${{thumbHtml}}
+        <div style="min-width:0;">
+          <div style="font-size:13px;font-weight:700;word-break:break-all;">${{it.name}}${{pairNote}}</div>
+          <div class="muted" style="font-size:11.5px;">${{it.date || '未知日期'}} · ${{it.total_bundle_mb}} MB${{durNote}} · <span style="color:${{badgeColor}};">${{it.reason_zh}}</span></div>
+        </div>
+      </div>
+      <code style="font-size:11px;color:#64748b;white-space:nowrap;">${{it.rel_path}}</code>
+    </label>`;
+  }}).join('');
+}}
+
+async function runBatchExecute(mode, dryRun) {{
+  const sd_root = _getBdSdRoot();
+  const box = document.getElementById('bdOutMsg');
+  box.classList.add('show');
+  if (!sd_root) {{
+    box.innerHTML = '💡 请先填写或识别 SD 卡盘符。';
+    return;
+  }}
+  if (!curBdItems.length) {{
+    await runBatchScan(curBdRules);
+  }}
+  const selectedArr = Array.from(curBdSelected);
+  if (!selectedArr.length) {{
+    box.innerHTML = '💡 当前还没有勾选任何待清理文件（可点上方「一键勾孤儿 RAW / NG短片 / 糊片」或手动打勾）。';
+    return;
+  }}
+  if (!dryRun && mode === 'permanent') {{
+    if (!confirm(`确认直接永久删除这 ${{selectedArr.length}} 组已勾选素材（含配对文件）？\\n建议优先用左侧「安全移入卡内回收站」，支持随时后悔恢复！`)) return;
+  }}
+  const r = await fetch('/api/personal/batch-delete/execute', {{
+    method: 'POST', headers: {{'Content-Type': 'application/json'}},
+    body: JSON.stringify({{
+      sd_root,
+      rel_paths: selectedArr,
+      include_paired_raw: document.getElementById('bdPairRaw').checked,
+      include_video_sidecars: document.getElementById('bdPairXml').checked,
+      mode,
+      dry_run: dryRun,
+    }})
+  }});
+  const d = await r.json();
+  if (!d.ok) {{
+    box.innerHTML = `⚠️ 操作未完成：${{d.error}}`;
+    return;
+  }}
+  _refreshBdTrashSelector(d.trash);
+  const icon = dryRun ? '👀' : (mode === 'trash' ? '🛡️' : '⚡');
+  if (!dryRun) {{
+    await runBatchScan([]);
+  }}
+  box.innerHTML = `${{icon}} <strong>${{d.summary_zh}}</strong>`;
+}}
+
+async function runBatchRestore() {{
+  const sd_root = _getBdSdRoot();
+  const box = document.getElementById('bdOutMsg');
+  box.classList.add('show');
+  if (!sd_root) {{
+    box.innerHTML = '💡 请先填写或识别 SD 卡盘符。';
+    return;
+  }}
+  const batch_id = document.getElementById('bdTrashBatchSel').value || 'latest';
+  const r = await fetch('/api/personal/batch-delete/restore', {{
+    method: 'POST', headers: {{'Content-Type': 'application/json'}},
+    body: JSON.stringify({{sd_root, batch_id, dry_run: false}})
+  }});
+  const d = await r.json();
+  if (!d.ok) {{
+    box.innerHTML = `⚠️ 恢复失败：${{d.error}}`;
+    return;
+  }}
+  _refreshBdTrashSelector(d.trash);
+  await runBatchScan([]);
+  box.innerHTML = `↩️ <strong>${{d.summary_zh}}</strong>`;
+}}
+
+async function runEmptySdTrash() {{
+  const sd_root = _getBdSdRoot();
+  const box = document.getElementById('bdOutMsg');
+  box.classList.add('show');
+  if (!sd_root) {{
+    box.innerHTML = '💡 请先填写或识别 SD 卡盘符。';
+    return;
+  }}
+  if (!confirm('确认彻底清空 SD 卡回收站 (.zve10_trash) 中的全部废片并物理释放空间？（清空后不可撤销）')) return;
+  const r = await fetch('/api/personal/batch-delete/empty-trash', {{
+    method: 'POST', headers: {{'Content-Type': 'application/json'}},
+    body: JSON.stringify({{sd_root, dry_run: false}})
+  }});
+  const d = await r.json();
+  if (!d.ok) {{
+    box.innerHTML = `⚠️ 清空回收站失败：${{d.error}}`;
+    return;
+  }}
+  _refreshBdTrashSelector(d.trash);
+  box.innerHTML = `🔥 <strong>${{d.summary_zh}}</strong>`;
 }}
 
 async function loadMobileInfo() {{
@@ -2666,6 +3073,88 @@ class StudioHandler(BaseHTTPRequestHandler):
             sd_root = str(payload.get("sd_root", "")).strip()
             try:
                 self._send_json(200, audit_sony_clip_session(sd_root))
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/batch-delete/scan":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            try:
+                res_scan = scan_batch_delete_candidates(
+                    sd_root,
+                    rules=payload.get("rules") or None,
+                    min_clip_sec=float(payload.get("min_clip_sec", 3.0)),
+                    min_sharpness=float(payload.get("min_sharpness", 18.0)),
+                    backup_dir=payload.get("backup_dir") or None,
+                    dates=payload.get("dates") or None,
+                    before_date=payload.get("before_date") or None,
+                    kinds=payload.get("kinds") or None,
+                    rel_paths=payload.get("rel_paths"),
+                    include_paired_raw=bool(payload.get("include_paired_raw", True)),
+                    include_video_sidecars=bool(payload.get("include_video_sidecars", True)),
+                )
+                self._send_json(200, res_scan)
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/batch-delete/execute":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            try:
+                res_exec = execute_batch_delete(
+                    sd_root,
+                    rel_paths=payload.get("rel_paths"),
+                    rules=payload.get("rules") or None,
+                    min_clip_sec=float(payload.get("min_clip_sec", 3.0)),
+                    min_sharpness=float(payload.get("min_sharpness", 18.0)),
+                    backup_dir=payload.get("backup_dir") or None,
+                    dates=payload.get("dates") or None,
+                    before_date=payload.get("before_date") or None,
+                    kinds=payload.get("kinds") or None,
+                    include_paired_raw=bool(payload.get("include_paired_raw", True)),
+                    include_video_sidecars=bool(payload.get("include_video_sidecars", True)),
+                    mode=str(payload.get("mode", "trash")),
+                    dry_run=bool(payload.get("dry_run", True)),
+                )
+                self._send_json(200, res_exec)
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/batch-delete/restore":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            batch_id = str(payload.get("batch_id") or "latest").strip()
+            try:
+                res_rest = restore_sd_trash_batch(
+                    sd_root,
+                    batch_id=batch_id,
+                    rel_paths=payload.get("rel_paths"),
+                    dry_run=bool(payload.get("dry_run", False)),
+                )
+                self._send_json(200, res_rest)
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/batch-delete/empty-trash":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            raw_bid = payload.get("batch_id")
+            batch_id = str(raw_bid).strip() if raw_bid else None
+            try:
+                res_emp = empty_sd_trash(
+                    sd_root,
+                    batch_id=batch_id,
+                    dry_run=bool(payload.get("dry_run", False)),
+                )
+                self._send_json(200, res_emp)
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+
+        if path == "/api/personal/batch-delete/trash":
+            sd_root = str(payload.get("sd_root", "")).strip()
+            try:
+                self._send_json(200, {"ok": True, **list_sd_trash_batches(sd_root)})
             except Exception as exc:
                 self._send_json(400, {"ok": False, "error": str(exc)})
             return
